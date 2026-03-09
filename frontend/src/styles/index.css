@@ -1,0 +1,86 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 38 33% 96%;
+  --panel: 0 0% 100%;
+  --panel-alt: 40 33% 98%;
+  --text: 215 36% 16%;
+  --muted: 217 16% 43%;
+  --border: 200 22% 85%;
+  --brand: 174 79% 37%;
+  --brand-strong: 176 84% 24%;
+  --accent: 34 93% 52%;
+  --success: 160 84% 29%;
+  --warning: 31 95% 47%;
+  --danger: 0 84% 60%;
+}
+
+.dark {
+  --bg: 210 20% 8%;
+  --panel: 215 25% 13%;
+  --panel-alt: 215 24% 16%;
+  --text: 210 20% 94%;
+  --muted: 214 15% 70%;
+  --border: 214 18% 24%;
+  --brand: 174 71% 43%;
+  --brand-strong: 175 84% 32%;
+  --accent: 37 95% 55%;
+  --success: 160 84% 36%;
+  --warning: 36 100% 58%;
+  --danger: 0 84% 68%;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    @apply scroll-smooth;
+  }
+
+  body {
+    @apply min-h-screen bg-bg font-body text-text antialiased;
+    background-image:
+      radial-gradient(circle at 10% 20%, rgba(13, 148, 136, 0.12), transparent 26%),
+      radial-gradient(circle at 90% 0%, rgba(245, 158, 11, 0.1), transparent 24%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.4), transparent 38%);
+  }
+
+  .dark body {
+    background-image:
+      radial-gradient(circle at 10% 20%, rgba(20, 184, 166, 0.1), transparent 24%),
+      radial-gradient(circle at 90% 0%, rgba(251, 191, 36, 0.08), transparent 20%),
+      linear-gradient(180deg, rgba(15, 23, 42, 0.88), rgba(15, 23, 42, 1));
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display tracking-tight;
+  }
+
+  button,
+  input,
+  textarea {
+    @apply focus:outline-none;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply rounded-3xl border border-border/70 bg-panel/85 shadow-panel backdrop-blur-sm;
+  }
+
+  .panel-soft {
+    @apply rounded-3xl border border-border/60 bg-panelAlt/85;
+  }
+
+  .hairline {
+    @apply border border-border/70;
+  }
+}
+
