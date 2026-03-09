@@ -1,6 +1,6 @@
 import type { Session } from "./types";
 
-const SESSION_KEY = "iewms-session";
+const SESSION_KEY = "thrive-hq-session";
 
 export const getStoredSession = (): Session | null => {
   const raw = window.localStorage.getItem(SESSION_KEY);
@@ -24,4 +24,3 @@ export const setStoredSession = (session: Session) => {
 export const clearStoredSession = () => {
   window.localStorage.removeItem(SESSION_KEY);
 };
-

@@ -5,9 +5,9 @@ export const NotFoundPage = () => (
   <div className="flex min-h-screen items-center justify-center px-4">
     <div className="panel max-w-xl p-10 text-center">
       <p className="mb-3 text-sm font-semibold uppercase tracking-[0.3em] text-brand">404</p>
-      <h1 className="mb-4 text-4xl">Route not found</h1>
+      <h1 className="mb-4 text-4xl">Thrive HQ page not found</h1>
       <p className="mb-8 text-muted">
-        The page you requested does not exist or is unavailable in this environment.
+        The page you requested does not exist or is unavailable in this workspace.
       </p>
       <Link
         to="/"
@@ -19,4 +19,3 @@ export const NotFoundPage = () => (
     </div>
   </div>
 );
-

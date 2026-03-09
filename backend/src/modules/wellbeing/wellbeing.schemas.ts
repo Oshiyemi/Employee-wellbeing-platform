@@ -13,12 +13,35 @@ const numericField = (label: string, min: number, max: number) =>
     return value;
   }, z.number({ invalid_type_error: `${label} is required` }).min(min).max(max));
 
+const booleanField = (label: string) =>
+  z.preprocess((value) => {
+    if (typeof value === "boolean") {
+      return value;
+    }
+
+    if (typeof value === "string") {
+      const normalized = value.trim().toLowerCase();
+
+      if (["yes", "true", "1"].includes(normalized)) {
+        return true;
+      }
+
+      if (["no", "false", "0"].includes(normalized)) {
+        return false;
+      }
+    }
+
+    return value;
+  }, z.boolean({ invalid_type_error: `${label} must be yes or no` }));
+
 export const createCheckInSchema = z.object({
-  moodScore: numericField("Mood score", 1, 5),
-  stressScore: numericField("Stress score", 1, 5),
-  sleepHours: numericField("Sleep hours", 0, 24),
-  energyScore: numericField("Energy score", 1, 5),
-  workloadScore: numericField("Workload score", 1, 5),
+  stressLevel: numericField("Stress level", 1, 5),
+  moodLevel: numericField("Mood level", 1, 5),
+  workloadLevel: numericField("Workload level", 1, 5),
+  sleepHours: numericField("Sleep hours", 0, 14),
+  workLifeBalanceRating: numericField("Work-life balance rating", 1, 5),
+  jobSatisfaction: numericField("Job satisfaction", 1, 5),
+  supportNeeded: booleanField("Support needed"),
   notes: z
     .string()
     .trim()

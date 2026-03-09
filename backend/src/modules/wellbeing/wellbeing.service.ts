@@ -1,152 +1,153 @@
-import type { Recommendation, WellbeingEntry } from "@prisma/client";
+import { BackgroundJobType, BurnoutRisk } from "@prisma/client";
 import { prisma } from "../../config/prisma";
-import { analyzeSentiment } from "../../utils/sentiment";
+import { createAuditLog } from "../../services/audit-log.service";
+import { queueBackgroundJob } from "../../services/background-jobs.service";
 import {
   buildPaginationMeta,
   resolvePagination,
   type PaginationInput
 } from "../../utils/pagination";
-import type { DeepfaceResponse } from "../../services/deepface.service";
-import { buildRecommendations } from "./recommendation-engine";
+import { buildRecommendation } from "./recommendation-engine";
 import { buildRiskAssessment } from "./risk-engine";
 import type { CreateCheckInInput } from "./wellbeing.schemas";
 
-type EntryWithRecommendations = WellbeingEntry & {
-  recommendations: Recommendation[];
-};
+type EntryRecord = Awaited<ReturnType<typeof prisma.wellbeingEntry.findFirst>>;
 
-const parseJson = <T>(value?: string | null): T | null => {
-  if (!value) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(value) as T;
-  } catch {
-    return null;
-  }
-};
-
-const toPublicEntry = (entry: EntryWithRecommendations) => ({
+const toPublicEntry = (entry: NonNullable<EntryRecord>) => ({
   id: entry.id,
-  moodScore: entry.moodScore,
-  stressScore: entry.stressScore,
+  stressLevel: entry.stressLevel,
+  moodLevel: entry.moodLevel,
+  workloadLevel: entry.workloadLevel,
   sleepHours: entry.sleepHours,
-  energyScore: entry.energyScore,
-  workloadScore: entry.workloadScore,
+  workLifeBalanceRating: entry.workLifeBalanceRating,
+  jobSatisfaction: entry.jobSatisfaction,
+  supportNeeded: entry.supportNeeded,
   notes: entry.notes,
-  sentimentScore: entry.sentimentScore,
-  riskScore: entry.riskScore,
-  riskLevel: entry.riskLevel.toLowerCase(),
-  aiSummary: entry.aiSummary,
-  emotionSummary: parseJson(entry.emotionSummary),
-  deepfaceStatus: entry.deepfaceStatus,
-  mediaType: entry.mediaType,
-  recommendationSnapshot: parseJson(entry.recommendationSnapshot),
-  recommendations: entry.recommendations.map((recommendation) => ({
-    id: recommendation.id,
-    category: recommendation.category,
-    title: recommendation.title,
-    description: recommendation.description,
-    priority: recommendation.priority,
-    createdAt: recommendation.createdAt
-  })),
+  wellbeingScore: entry.wellbeingScore,
+  burnoutRisk: entry.burnoutRisk.toLowerCase(),
+  recommendation: entry.recommendation,
+  experimentalEmotionSummary: entry.experimentalEmotionSummary
+    ? JSON.parse(entry.experimentalEmotionSummary)
+    : null,
+  experimentalSignalStatus: entry.experimentalSignalStatus,
+  experimentalMediaType: entry.experimentalMediaType,
   createdAt: entry.createdAt,
   updatedAt: entry.updatedAt
 });
 
-const deriveTrend = (latestRisk?: number, previousRisk?: number) => {
-  if (latestRisk == null || previousRisk == null) {
-    return "stable";
+const buildReminder = (latestEntry?: NonNullable<EntryRecord> | null) => {
+  if (!latestEntry) {
+    return {
+      status: "due",
+      message: "You have not completed a check-in yet. Submit one today to establish your baseline."
+    };
   }
 
-  const delta = latestRisk - previousRisk;
+  const daysSinceLastCheckIn = Math.floor(
+    (Date.now() - latestEntry.createdAt.getTime()) / (1000 * 60 * 60 * 24)
+  );
 
-  if (delta >= 7) {
-    return "declining";
+  if (daysSinceLastCheckIn >= 3) {
+    return {
+      status: "due",
+      message: "It has been a few days since your last check-in. Share an update to keep your wellbeing trend accurate."
+    };
   }
 
-  if (delta <= -7) {
-    return "improving";
-  }
-
-  return "stable";
+  return {
+    status: "up-to-date",
+    message: "You are up to date. Keep the momentum with your next scheduled check-in."
+  };
 };
 
-export const createCheckIn = async (
-  userId: string,
-  input: CreateCheckInInput,
-  deepface?: DeepfaceResponse | null,
-  mediaType?: string
-) => {
-  const sentimentScore = analyzeSentiment(input.notes);
-  const risk = buildRiskAssessment({
-    ...input,
-    sentimentScore,
-    emotionSummary: deepface ?? undefined
-  });
-  const recommendations = buildRecommendations(input, risk, deepface ?? undefined);
+export const createCheckIn = async (input: {
+  userId: string;
+  companyId: string;
+  actorUserId: string;
+  values: CreateCheckInInput;
+  experimentalMediaPath?: string;
+  experimentalMediaType?: string;
+}) => {
+  const assessment = buildRiskAssessment(input.values);
+  const recommendation = buildRecommendation(input.values, assessment);
 
-  const entry = await prisma.$transaction(async (tx) => {
-    const createdEntry = await tx.wellbeingEntry.create({
-      data: {
-        userId,
-        moodScore: input.moodScore,
-        stressScore: input.stressScore,
-        sleepHours: input.sleepHours,
-        energyScore: input.energyScore,
-        workloadScore: input.workloadScore,
-        notes: input.notes,
-        sentimentScore,
-        riskScore: risk.score,
-        riskLevel: risk.level,
-        aiSummary: `${risk.summary} Primary drivers: ${risk.drivers.join(", ") || "none"}.`,
-        emotionSummary: deepface ? JSON.stringify(deepface) : null,
-        deepfaceStatus: deepface?.status ?? "skipped",
-        mediaType: mediaType ?? null,
-        recommendationSnapshot: JSON.stringify(recommendations)
-      }
-    });
-
-    if (recommendations.length) {
-      await tx.recommendation.createMany({
-        data: recommendations.map((recommendation) => ({
-          userId,
-          entryId: createdEntry.id,
-          category: recommendation.category,
-          title: recommendation.title,
-          description: recommendation.description,
-          priority: recommendation.priority
-        }))
-      });
+  const entry = await prisma.wellbeingEntry.create({
+    data: {
+      userId: input.userId,
+      companyId: input.companyId,
+      stressLevel: input.values.stressLevel,
+      moodLevel: input.values.moodLevel,
+      workloadLevel: input.values.workloadLevel,
+      sleepHours: input.values.sleepHours,
+      workLifeBalanceRating: input.values.workLifeBalanceRating,
+      jobSatisfaction: input.values.jobSatisfaction,
+      supportNeeded: input.values.supportNeeded,
+      notes: input.values.notes,
+      wellbeingScore: assessment.wellbeingScore,
+      burnoutRisk: assessment.burnoutRisk,
+      recommendation,
+      experimentalMediaPath: input.experimentalMediaPath,
+      experimentalMediaType: input.experimentalMediaType,
+      experimentalSignalStatus: input.experimentalMediaPath ? "queued" : "not_requested"
     }
-
-    return tx.wellbeingEntry.findUniqueOrThrow({
-      where: { id: createdEntry.id },
-      include: {
-        recommendations: {
-          orderBy: {
-            priority: "desc"
-          }
-        }
-      }
-    });
   });
+
+  await Promise.all([
+    createAuditLog({
+      companyId: input.companyId,
+      actorUserId: input.actorUserId,
+      action: "employee.check_in_submitted",
+      entityType: "wellbeing_entry",
+      entityId: entry.id,
+      metadata: {
+        burnoutRisk: entry.burnoutRisk,
+        wellbeingScore: entry.wellbeingScore
+      }
+    }),
+    queueBackgroundJob({
+      companyId: input.companyId,
+      type: BackgroundJobType.ANALYTICS_AGGREGATION,
+      payload: {
+        companyId: input.companyId
+      }
+    }),
+    queueBackgroundJob({
+      companyId: input.companyId,
+      type: BackgroundJobType.NOTIFICATION_EVALUATION,
+      payload: {
+        companyId: input.companyId,
+        userId: input.userId,
+        entryId: entry.id
+      }
+    }),
+    input.experimentalMediaPath
+      ? queueBackgroundJob({
+          companyId: input.companyId,
+          type: BackgroundJobType.EMOTION_ANALYSIS,
+          payload: {
+            companyId: input.companyId,
+            entryId: entry.id,
+            filePath: input.experimentalMediaPath,
+            mimeType: input.experimentalMediaType
+          }
+        })
+      : Promise.resolve(null)
+  ]);
 
   return toPublicEntry(entry);
 };
 
-export const getHistory = async (userId: string, pagination: PaginationInput) => {
+export const getHistory = async (
+  userId: string,
+  companyId: string,
+  pagination: PaginationInput
+) => {
   const { page, pageSize, skip, take } = resolvePagination(pagination);
   const [entries, total] = await prisma.$transaction([
     prisma.wellbeingEntry.findMany({
-      where: { userId },
-      include: {
-        recommendations: {
-          orderBy: {
-            priority: "desc"
-          }
-        }
+      where: {
+        userId,
+        companyId
       },
       orderBy: {
         createdAt: "desc"
@@ -155,7 +156,10 @@ export const getHistory = async (userId: string, pagination: PaginationInput) =>
       take
     }),
     prisma.wellbeingEntry.count({
-      where: { userId }
+      where: {
+        userId,
+        companyId
+      }
     })
   ]);
 
@@ -169,71 +173,78 @@ export const getHistory = async (userId: string, pagination: PaginationInput) =>
   };
 };
 
-export const getRecommendations = async (userId: string) => {
-  const recommendations = await prisma.recommendation.findMany({
-    where: { userId },
-    orderBy: [
-      { priority: "desc" },
-      { createdAt: "desc" }
-    ],
-    take: 10
-  });
-
-  return recommendations.map((recommendation) => ({
-    id: recommendation.id,
-    category: recommendation.category,
-    title: recommendation.title,
-    description: recommendation.description,
-    priority: recommendation.priority,
-    createdAt: recommendation.createdAt
-  }));
-};
-
-export const getOverview = async (userId: string) => {
+export const getEmployeeDashboard = async (userId: string, companyId: string) => {
   const [entries, totalCheckIns] = await prisma.$transaction([
     prisma.wellbeingEntry.findMany({
-      where: { userId },
-      include: {
-        recommendations: {
-          orderBy: {
-            priority: "desc"
-          }
-        }
+      where: {
+        userId,
+        companyId
       },
       orderBy: {
         createdAt: "desc"
       },
-      take: 8
+      take: 10
     }),
     prisma.wellbeingEntry.count({
-      where: { userId }
+      where: {
+        userId,
+        companyId
+      }
     })
   ]);
 
-  const latest = entries[0];
-  const previous = entries[1];
-  const publicEntries = entries.map(toPublicEntry);
-  const averageRiskScore = entries.length
-    ? Math.round(entries.reduce((sum, entry) => sum + entry.riskScore, 0) / entries.length)
+  const latestEntry = entries[0] ?? null;
+  const averageWellbeingScore = entries.length
+    ? Math.round(entries.reduce((sum, entry) => sum + entry.wellbeingScore, 0) / entries.length)
     : 0;
+  const wellbeingSeries = [...entries]
+    .reverse()
+    .map((entry) => ({
+      date: entry.createdAt.toISOString().slice(0, 10),
+      value: entry.wellbeingScore
+    }));
+  const stressSeries = [...entries]
+    .reverse()
+    .map((entry) => ({
+      date: entry.createdAt.toISOString().slice(0, 10),
+      value: entry.stressLevel
+    }));
+  const moodDistribution = entries.reduce<Record<string, number>>(
+    (accumulator, entry) => {
+      accumulator[String(entry.moodLevel)] = (accumulator[String(entry.moodLevel)] ?? 0) + 1;
+      return accumulator;
+    },
+    { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }
+  );
 
   return {
-    latestEntry: latest ? toPublicEntry(latest) : null,
-    recentEntries: publicEntries,
-    recommendations:
-      latest?.recommendations.map((recommendation) => ({
-        id: recommendation.id,
-        category: recommendation.category,
-        title: recommendation.title,
-        description: recommendation.description,
-        priority: recommendation.priority,
-        createdAt: recommendation.createdAt
-      })) ?? [],
+    latestEntry: latestEntry ? toPublicEntry(latestEntry) : null,
+    recentEntries: entries.map(toPublicEntry),
     stats: {
       totalCheckIns,
-      averageRiskScore,
-      latestTrend: deriveTrend(latest?.riskScore, previous?.riskScore),
-      latestRiskLevel: latest?.riskLevel.toLowerCase() ?? "unknown"
-    }
+      averageWellbeingScore,
+      latestBurnoutRisk: latestEntry?.burnoutRisk.toLowerCase() ?? "unknown"
+    },
+    charts: {
+      wellbeingSeries,
+      stressSeries,
+      moodDistribution: Object.entries(moodDistribution).map(([label, count]) => ({
+        label,
+        count
+      }))
+    },
+    recommendations: latestEntry
+      ? [
+          {
+            title:
+              latestEntry.burnoutRisk === BurnoutRisk.HIGH ||
+              latestEntry.burnoutRisk === BurnoutRisk.CRITICAL
+                ? "Priority support action"
+                : "Suggested next step",
+            description: latestEntry.recommendation
+          }
+        ]
+      : [],
+    reminder: buildReminder(latestEntry)
   };
 };

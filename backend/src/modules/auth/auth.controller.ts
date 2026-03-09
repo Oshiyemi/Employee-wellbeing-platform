@@ -2,19 +2,8 @@ import type { Response } from "express";
 import type { AuthenticatedRequest } from "../../middleware/auth";
 import { asyncHandler } from "../../utils/async-handler";
 import { HttpError } from "../../utils/http-error";
-import { loginSchema, registerSchema } from "./auth.schemas";
-import { getCurrentUser, loginUser, registerUser } from "./auth.service";
-
-export const register = asyncHandler(async (req, res: Response) => {
-  const parsed = registerSchema.safeParse(req.body);
-
-  if (!parsed.success) {
-    throw new HttpError(400, parsed.error.issues[0]?.message ?? "Invalid request");
-  }
-
-  const result = await registerUser(parsed.data);
-  res.status(201).json(result);
-});
+import { loginSchema } from "./auth.schemas";
+import { getCurrentUser, loginUser } from "./auth.service";
 
 export const login = asyncHandler(async (req, res: Response) => {
   const parsed = loginSchema.safeParse(req.body);

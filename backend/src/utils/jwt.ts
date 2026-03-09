@@ -7,6 +7,8 @@ export type TokenPayload = {
   sub: string;
   email: string;
   role: AppRole;
+  companyId: string;
+  isDemo: boolean;
 };
 
 export const signToken = (payload: TokenPayload) =>

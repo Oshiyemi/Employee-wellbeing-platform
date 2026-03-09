@@ -5,6 +5,7 @@ import { Role } from "@prisma/client";
 import { z } from "zod";
 import { env } from "../config/env";
 import { prisma } from "../config/prisma";
+import { rebuildAnalyticsSnapshot } from "./analytics-snapshot.service";
 import { hashPassword, verifyPassword } from "../utils/password";
 
 type SeedRole = "admin" | "employee";
@@ -13,6 +14,7 @@ type PasswordSource = "env" | "file" | "generated";
 
 const projectRoot = path.resolve(__dirname, "../../..");
 export const DEV_LOGIN_CREDENTIALS_FILE_PATH = path.join(projectRoot, "dev-login-credentials.txt");
+const localCompanyName = "Thrive HQ Local Company";
 
 const optionalTrimmedString = z.preprocess(
   (value) => {
@@ -57,6 +59,7 @@ type SeedTarget = {
   email: string;
   password: string;
   fullName: string;
+  department: string;
   passwordSource: PasswordSource;
 };
 
@@ -66,6 +69,7 @@ export type SeedAccountResult = {
   fullName: string;
   status: "created" | "existing" | "updated";
   password: string;
+  companyName: string;
 };
 
 const seedDefinitions = [
@@ -76,7 +80,8 @@ const seedDefinitions = [
     passwordKey: "ADMIN_PASSWORD" as const,
     fullNameKey: "ADMIN_FULL_NAME" as const,
     defaultEmail: "admin@local.test",
-    defaultFullName: "Development Admin"
+    defaultFullName: "Local Thrive HQ Admin",
+    defaultDepartment: "People Operations"
   },
   {
     role: "employee" as const,
@@ -85,7 +90,8 @@ const seedDefinitions = [
     passwordKey: "EMPLOYEE_PASSWORD" as const,
     fullNameKey: "EMPLOYEE_FULL_NAME" as const,
     defaultEmail: "employee@local.test",
-    defaultFullName: "Development Employee"
+    defaultFullName: "Local Thrive HQ Employee",
+    defaultDepartment: "Engineering"
   }
 ];
 
@@ -292,14 +298,12 @@ const resolveSeedTargets = (mode: SeedMode): SeedTarget[] => {
       throw new SeedConfigurationError(missingKeys);
     }
 
-    const resolvedEmail = email as string;
-    const resolvedFullName = fullName as string;
-
     return {
       role: definition.role,
       prismaRole: definition.prismaRole,
-      email: resolvedEmail,
-      fullName: resolvedFullName,
+      email: email as string,
+      fullName: fullName as string,
+      department: definition.defaultDepartment,
       password: password.password,
       passwordSource: password.source
     };
@@ -338,15 +342,18 @@ const writeDevCredentialsFile = (results: SeedAccountResult[]) => {
 
   const contents = [
     "========================================",
-    "DEVELOPMENT LOGIN CREDENTIALS",
+    "THRIVE HQ DEVELOPMENT LOGIN CREDENTIALS",
     "========================================",
     `Created: ${formatTimestamp(new Date())}`,
+    `Company: ${admin.companyName}`,
     "",
     "APP URLS",
     `Frontend: ${frontendUrl}`,
     `Backend: ${backendUrl}`,
     `Employee Login Page: ${employeeLoginPageUrl}`,
     `Admin Login Page: ${adminLoginPageUrl}`,
+    `API Docs: ${backendUrl}/api/docs`,
+    "Package Manager: pnpm",
     "",
     "ADMIN ACCOUNT",
     `Email: ${admin.email}`,
@@ -357,17 +364,18 @@ const writeDevCredentialsFile = (results: SeedAccountResult[]) => {
     `Password: ${employee.password}`,
     "",
     "HOW TO ACCESS ADMIN PAGE",
-    "1. Start the backend server.",
-    "2. Start the frontend server.",
+    "1. Run `pnpm run dev:backend` from the project root.",
+    "2. Run `pnpm run dev:frontend` from the project root.",
     "3. Open the Admin Login Page URL above.",
     "4. Sign in with the ADMIN ACCOUNT above.",
     "5. You should be redirected to the admin dashboard.",
     "",
     "HOW TO ACCESS EMPLOYEE PAGE",
-    "1. Start the backend server if it is not already running.",
-    "2. Open the Employee Login Page URL above.",
-    "3. Sign in with the EMPLOYEE ACCOUNT above.",
-    "4. You should be redirected to the employee dashboard.",
+    "1. Make sure `pnpm run dev:backend` is already running.",
+    "2. Make sure `pnpm run dev:frontend` is already running.",
+    "3. Open the Employee Login Page URL above.",
+    "4. Sign in with the EMPLOYEE ACCOUNT above.",
+    "5. You should be redirected to the employee dashboard.",
     "",
     "IMPORTANT",
     "This file is for local development only.",
@@ -375,14 +383,12 @@ const writeDevCredentialsFile = (results: SeedAccountResult[]) => {
     "========================================"
   ].join("\n");
 
-  // Reuse this gitignored file as the local source of truth for dev-only passwords.
   fs.writeFileSync(DEV_LOGIN_CREDENTIALS_FILE_PATH, contents, "utf8");
 };
 
 const ensureExistingCredentials = async (
   target: SeedTarget,
   existing: {
-    id: string;
     email: string;
     passwordHash: string;
     fullName: string;
@@ -400,6 +406,71 @@ const ensureExistingCredentials = async (
   }
 };
 
+const ensureSampleEntries = async (companyId: string, employeeId: string) => {
+  const existingCount = await prisma.wellbeingEntry.count({
+    where: {
+      companyId,
+      userId: employeeId
+    }
+  });
+
+  if (existingCount > 0) {
+    return;
+  }
+
+  const now = Date.now();
+  const samples = [
+    {
+      createdAt: new Date(now - 6 * 24 * 60 * 60 * 1000),
+      moodLevel: 4,
+      stressLevel: 2,
+      workloadLevel: 3,
+      sleepHours: 7.5,
+      workLifeBalanceRating: 4,
+      jobSatisfaction: 4,
+      supportNeeded: false,
+      wellbeingScore: 84,
+      burnoutRisk: "LOW" as const,
+      recommendation: "Keep your current rhythm and continue checking in twice a week."
+    },
+    {
+      createdAt: new Date(now - 3 * 24 * 60 * 60 * 1000),
+      moodLevel: 3,
+      stressLevel: 4,
+      workloadLevel: 4,
+      sleepHours: 6,
+      workLifeBalanceRating: 3,
+      jobSatisfaction: 3,
+      supportNeeded: true,
+      wellbeingScore: 58,
+      burnoutRisk: "HIGH" as const,
+      recommendation: "Review priorities this week and create a short support plan with your manager."
+    },
+    {
+      createdAt: new Date(now - 1 * 24 * 60 * 60 * 1000),
+      moodLevel: 4,
+      stressLevel: 3,
+      workloadLevel: 3,
+      sleepHours: 7,
+      workLifeBalanceRating: 4,
+      jobSatisfaction: 4,
+      supportNeeded: false,
+      wellbeingScore: 76,
+      burnoutRisk: "MODERATE" as const,
+      recommendation: "Protect recovery time this week and keep an eye on workload peaks."
+    }
+  ];
+
+  await prisma.wellbeingEntry.createMany({
+    data: samples.map((sample) => ({
+      companyId,
+      userId: employeeId,
+      notes: "Seeded local development data for Thrive HQ.",
+      ...sample
+    }))
+  });
+};
+
 export const seedAccounts = async (
   options: {
     mode?: SeedMode;
@@ -407,7 +478,21 @@ export const seedAccounts = async (
 ) => {
   const mode = options.mode ?? "ensure";
   const targets = resolveSeedTargets(mode);
+  const company = await prisma.company.upsert({
+    where: {
+      id: "thrive-hq-local-company"
+    },
+    create: {
+      id: "thrive-hq-local-company",
+      companyName: localCompanyName
+    },
+    update: {
+      companyName: localCompanyName
+    }
+  });
   const results: SeedAccountResult[] = [];
+  let adminUserId: string | undefined;
+  let employeeUserId: string | undefined;
 
   for (const target of targets) {
     const existing = await prisma.user.findUnique({
@@ -417,19 +502,29 @@ export const seedAccounts = async (
     if (!existing) {
       const created = await prisma.user.create({
         data: {
+          companyId: company.id,
           email: target.email,
           passwordHash: await hashPassword(target.password),
           fullName: target.fullName,
-          role: target.prismaRole
+          department: target.department,
+          role: target.prismaRole,
+          createdById: target.role === "employee" ? adminUserId : null
         }
       });
+
+      if (target.role === "admin") {
+        adminUserId = created.id;
+      } else {
+        employeeUserId = created.id;
+      }
 
       results.push({
         role: target.role,
         email: created.email,
         fullName: created.fullName,
         status: "created",
-        password: target.password
+        password: target.password,
+        companyName: company.companyName
       });
       continue;
     }
@@ -438,31 +533,64 @@ export const seedAccounts = async (
       const updated = await prisma.user.update({
         where: { id: existing.id },
         data: {
+          companyId: company.id,
           passwordHash: await hashPassword(target.password),
           fullName: target.fullName,
-          role: target.prismaRole
+          department: target.department,
+          role: target.prismaRole,
+          status: "ACTIVE",
+          isDemo: false,
+          demoExpiresAt: null
         }
       });
+
+      if (target.role === "admin") {
+        adminUserId = updated.id;
+      } else {
+        employeeUserId = updated.id;
+      }
 
       results.push({
         role: target.role,
         email: updated.email,
         fullName: updated.fullName,
         status: "updated",
-        password: target.password
+        password: target.password,
+        companyName: company.companyName
       });
       continue;
     }
 
     await ensureExistingCredentials(target, existing);
 
+    if (target.role === "admin") {
+      adminUserId = existing.id;
+    } else {
+      employeeUserId = existing.id;
+    }
+
     results.push({
       role: target.role,
       email: existing.email,
       fullName: existing.fullName,
       status: "existing",
-      password: target.password
+      password: target.password,
+      companyName: company.companyName
     });
+  }
+
+  if (adminUserId && employeeUserId) {
+    await prisma.user.update({
+      where: {
+        id: employeeUserId
+      },
+      data: {
+        createdById: adminUserId
+      }
+    });
+
+    await ensureSampleEntries(company.id, employeeUserId);
+    await rebuildAnalyticsSnapshot(company.id);
   }
 
   writeDevCredentialsFile(results);

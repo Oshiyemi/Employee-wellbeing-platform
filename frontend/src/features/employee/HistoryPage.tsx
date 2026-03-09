@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Brain, CalendarRange, MessageSquareText } from "lucide-react";
+import { CalendarRange, ChartColumn, MessageSquareText, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "../../components/ui/Badge";
 import { Card } from "../../components/ui/Card";
@@ -21,7 +21,7 @@ export const HistoryPage = () => {
     return (
       <div className="space-y-4">
         {Array.from({ length: 3 }).map((_, index) => (
-          <Skeleton key={index} className="h-52" />
+          <Skeleton key={index} className="h-64" />
         ))}
       </div>
     );
@@ -40,7 +40,7 @@ export const HistoryPage = () => {
       <Card>
         <p className="text-lg font-semibold">No check-ins yet</p>
         <p className="mt-2 text-sm text-muted">
-          Your saved wellbeing entries will appear here after your first submission.
+          Your saved check-ins will appear here once you submit your first wellbeing entry.
         </p>
       </Card>
     );
@@ -56,18 +56,20 @@ export const HistoryPage = () => {
                 <CalendarRange className="h-4 w-4" />
                 {formatDateTime(entry.createdAt)}
               </p>
-              <h2 className="mt-2 text-2xl">Risk score {entry.riskScore}</h2>
+              <h2 className="mt-2 text-2xl">Wellbeing score {entry.wellbeingScore}</h2>
             </div>
-            <Badge className={riskTone(entry.riskLevel)}>{entry.riskLevel}</Badge>
+            <Badge className={riskTone(entry.burnoutRisk)}>{entry.burnoutRisk}</Badge>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-5">
+          <div className="grid gap-3 md:grid-cols-4 xl:grid-cols-7">
             {[
-              { label: "Mood", value: entry.moodScore },
-              { label: "Stress", value: entry.stressScore },
+              { label: "Stress", value: entry.stressLevel },
+              { label: "Mood", value: entry.moodLevel },
+              { label: "Workload", value: entry.workloadLevel },
               { label: "Sleep", value: `${entry.sleepHours} hrs` },
-              { label: "Energy", value: entry.energyScore },
-              { label: "Workload", value: entry.workloadScore }
+              { label: "Balance", value: entry.workLifeBalanceRating },
+              { label: "Satisfaction", value: entry.jobSatisfaction },
+              { label: "Support", value: entry.supportNeeded ? "Yes" : "No" }
             ].map((item) => (
               <div key={item.label} className="rounded-2xl border border-border/70 bg-panelAlt p-4">
                 <p className="text-xs uppercase tracking-[0.22em] text-muted">{item.label}</p>
@@ -76,19 +78,19 @@ export const HistoryPage = () => {
             ))}
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-[1.1fr,0.9fr]">
+          <div className="grid gap-4 lg:grid-cols-[1.08fr,0.92fr]">
             <div className="rounded-3xl bg-panelAlt p-5">
               <p className="flex items-center gap-2 text-sm font-semibold text-brand">
-                <Brain className="h-4 w-4" />
-                AI summary
+                <Sparkles className="h-4 w-4" />
+                Recommendation
               </p>
-              <p className="mt-3 text-sm leading-7 text-muted">{entry.aiSummary}</p>
+              <p className="mt-3 text-sm leading-7 text-muted">{entry.recommendation}</p>
 
               {entry.notes ? (
                 <div className="mt-5 border-t border-border/70 pt-5">
                   <p className="flex items-center gap-2 text-sm font-semibold text-text">
                     <MessageSquareText className="h-4 w-4" />
-                    Journal note
+                    Notes
                   </p>
                   <p className="mt-2 text-sm leading-7 text-muted">{entry.notes}</p>
                 </div>
@@ -97,30 +99,31 @@ export const HistoryPage = () => {
 
             <div className="space-y-3">
               <div className="rounded-3xl border border-border/70 p-5">
-                <p className="text-sm font-semibold text-text">Emotion analysis</p>
-                <p className="mt-2 text-sm text-muted">
-                  Status: <span className="font-semibold capitalize text-text">{entry.deepfaceStatus}</span>
+                <p className="flex items-center gap-2 text-sm font-semibold text-text">
+                  <ChartColumn className="h-4 w-4 text-brand" />
+                  Experimental signal
                 </p>
-                {entry.emotionSummary?.dominantEmotion ? (
+                <p className="mt-2 text-sm text-muted">
+                  Status:{" "}
+                  <span className="font-semibold capitalize text-text">
+                    {entry.experimentalSignalStatus ?? "not requested"}
+                  </span>
+                </p>
+                {entry.experimentalEmotionSummary?.dominantEmotion ? (
                   <p className="mt-2 text-sm text-muted">
                     Dominant emotion:{" "}
                     <span className="font-semibold capitalize text-text">
-                      {entry.emotionSummary.dominantEmotion}
+                      {entry.experimentalEmotionSummary.dominantEmotion}
                     </span>
                   </p>
                 ) : null}
               </div>
 
               <div className="rounded-3xl border border-border/70 p-5">
-                <p className="text-sm font-semibold text-text">Recommendations</p>
-                <div className="mt-3 space-y-3">
-                  {entry.recommendations.map((recommendation) => (
-                    <div key={recommendation.id} className="rounded-2xl bg-panelAlt p-4">
-                      <p className="font-semibold">{recommendation.title}</p>
-                      <p className="mt-2 text-sm text-muted">{recommendation.description}</p>
-                    </div>
-                  ))}
-                </div>
+                <p className="text-sm font-semibold text-text">Media</p>
+                <p className="mt-2 text-sm text-muted">
+                  {entry.experimentalMediaType ? entry.experimentalMediaType : "No media attached"}
+                </p>
               </div>
             </div>
           </div>

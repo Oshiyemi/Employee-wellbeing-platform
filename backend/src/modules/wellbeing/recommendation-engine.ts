@@ -1,100 +1,35 @@
+import type { BurnoutRisk } from "@prisma/client";
 import type { CreateCheckInInput } from "./wellbeing.schemas";
-import type { EmotionAggregate, RiskAssessment } from "./risk-engine";
 
-export type RecommendationItem = {
-  category: string;
-  title: string;
-  description: string;
-  priority: number;
-};
-
-const pushUnique = (bucket: RecommendationItem[], item: RecommendationItem) => {
-  const exists = bucket.some((entry) => entry.title === item.title);
-
-  if (!exists) {
-    bucket.push(item);
-  }
-};
-
-export const buildRecommendations = (
+export const buildRecommendation = (
   input: CreateCheckInInput,
-  risk: RiskAssessment,
-  emotionSummary?: EmotionAggregate | null
+  assessment: {
+    burnoutRisk: BurnoutRisk;
+  }
 ) => {
-  const recommendations: RecommendationItem[] = [];
-
-  if (risk.level === "CRITICAL" || risk.level === "HIGH") {
-    pushUnique(recommendations, {
-      category: "escalation",
-      title: "Schedule a manager or HR wellbeing check-in",
-      description:
-        "Create a same-day conversation to review workload, safety, and support options.",
-      priority: 100
-    });
+  if (assessment.burnoutRisk === "CRITICAL") {
+    return "Schedule a same-day wellbeing review with HR, reduce immediate workload, and agree on a short support plan.";
   }
 
-  if (input.stressScore >= 4 || input.workloadScore >= 4) {
-    pushUnique(recommendations, {
-      category: "workload",
-      title: "Rebalance priority load for the next 48 hours",
-      description:
-        "Reduce context switching, defer non-urgent tasks, and agree on one critical deliverable.",
-      priority: 92
-    });
+  if (assessment.burnoutRisk === "HIGH") {
+    return "Rebalance priorities this week, reduce context switching, and offer direct manager or HR support.";
   }
 
-  if (input.sleepHours < 6 || input.energyScore <= 2) {
-    pushUnique(recommendations, {
-      category: "recovery",
-      title: "Protect a recovery block",
-      description:
-        "Block time for rest, hydration, and a lower-meeting window to restore baseline energy.",
-      priority: 88
-    });
+  if (input.sleepHours < 6) {
+    return "Protect recovery time this week and reduce non-essential meetings to rebuild energy.";
   }
 
-  if (input.moodScore <= 2) {
-    pushUnique(recommendations, {
-      category: "support",
-      title: "Encourage peer or mentor support",
-      description:
-        "Pair the employee with a trusted colleague or mentor for short, structured support.",
-      priority: 84
-    });
+  if (input.workLifeBalanceRating <= 2) {
+    return "Review workload boundaries and create one concrete action to protect personal time this week.";
   }
 
-  if (
-    emotionSummary?.status === "success" &&
-    ["sad", "fearful", "angry"].includes(emotionSummary.dominantEmotion ?? "")
-  ) {
-    pushUnique(recommendations, {
-      category: "mental-health",
-      title: "Offer confidential wellbeing resources",
-      description:
-        "Surface EAP, counselling, or clinical support options without waiting for another check-in.",
-      priority: 95
-    });
+  if (input.jobSatisfaction <= 2) {
+    return "Create space for a manager check-in focused on role clarity, blockers, and support needs.";
   }
 
-  if (input.notes && input.notes.length > 40) {
-    pushUnique(recommendations, {
-      category: "reflection",
-      title: "Review the journal notes with trend context",
-      description:
-        "Use the written reflection to identify repeated triggers and tailor the next intervention.",
-      priority: 72
-    });
+  if (input.supportNeeded) {
+    return "Follow up on the requested support with a short, practical action plan and a check-in date.";
   }
 
-  if (!recommendations.length) {
-    pushUnique(recommendations, {
-      category: "maintenance",
-      title: "Maintain current habits",
-      description:
-        "Keep the current routine and repeat a quick check-in later this week to confirm stability.",
-      priority: 60
-    });
-  }
-
-  return recommendations.sort((left, right) => right.priority - left.priority).slice(0, 5);
+  return "Maintain the current routine, keep visibility on workload, and complete another check-in in the next few days.";
 };

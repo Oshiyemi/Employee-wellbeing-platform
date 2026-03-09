@@ -4,11 +4,13 @@
   "private": true,
   "main": "dist/server.js",
   "scripts": {
+    "preinstall": "node ../scripts/enforce-pnpm.cjs",
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
-    "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev",
+    "test": "tsx --test src/**/*.test.ts",
+    "prisma:generate": "node scripts/run-prisma.cjs generate",
+    "prisma:migrate": "node scripts/run-prisma.cjs migrate dev --skip-generate",
     "seed": "tsx src/scripts/seed.ts",
     "seed:regenerate": "tsx src/scripts/seed.ts --regenerate"
   },

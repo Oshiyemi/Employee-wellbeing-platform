@@ -16,6 +16,8 @@ export const errorHandler = (
     error instanceof Error ? error.message : "An unexpected server error occurred";
 
   res.status(statusCode).json({
-    message
+    message,
+    statusCode,
+    details: error instanceof HttpError ? error.details : undefined
   });
 };

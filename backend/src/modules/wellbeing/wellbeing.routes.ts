@@ -3,7 +3,7 @@ import multer from "multer";
 import { Router } from "express";
 import { authenticate, requireRole } from "../../middleware/auth";
 import { ensureDirectory } from "../../utils/fs";
-import { createWellbeingEntry, history, overview, recommendations } from "./wellbeing.controller";
+import { createWellbeingEntry, employeeDashboard, history } from "./wellbeing.controller";
 
 const uploadDirectory = path.join(process.cwd(), "tmp", "uploads");
 
@@ -12,7 +12,7 @@ ensureDirectory(uploadDirectory);
 const upload = multer({
   dest: uploadDirectory,
   limits: {
-    fileSize: 20 * 1024 * 1024
+    fileSize: 25 * 1024 * 1024
   },
   fileFilter: (_req, file, callback) => {
     if (file.mimetype.startsWith("image/") || file.mimetype.startsWith("video/")) {
@@ -27,7 +27,6 @@ const upload = multer({
 export const wellbeingRouter = Router();
 
 wellbeingRouter.use(authenticate, requireRole("employee"));
-wellbeingRouter.get("/overview", overview);
+wellbeingRouter.get("/dashboard", employeeDashboard);
 wellbeingRouter.get("/history", history);
-wellbeingRouter.get("/recommendations", recommendations);
 wellbeingRouter.post("/check-ins", upload.single("media"), createWellbeingEntry);

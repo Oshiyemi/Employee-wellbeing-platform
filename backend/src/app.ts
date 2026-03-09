@@ -8,6 +8,9 @@ import { errorHandler, notFoundHandler } from "./middleware/error-handler";
 import { analyticsRouter } from "./modules/analytics/analytics.routes";
 import { authRouter } from "./modules/auth/auth.routes";
 import { devRouter } from "./modules/dev/dev.routes";
+import { demoRouter } from "./modules/demo/demo.routes";
+import { docsRouter } from "./modules/docs/docs.routes";
+import { notificationsRouter } from "./modules/notifications/notifications.routes";
 import { wellbeingRouter } from "./modules/wellbeing/wellbeing.routes";
 import { ensureDirectory } from "./utils/fs";
 
@@ -33,17 +36,28 @@ app.use(
     max: 100
   })
 );
+app.use(
+  "/api/demo",
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 20
+  })
+);
 
 app.get("/health", (_req, res) => {
   res.status(200).json({
     status: "ok",
-    env: env.ENV
+    env: env.ENV,
+    product: "Thrive HQ"
   });
 });
 
+app.use("/api", docsRouter);
 app.use("/api/auth", authRouter);
-app.use("/api/wellbeing", wellbeingRouter);
+app.use("/api/demo", demoRouter);
+app.use("/api/employee", wellbeingRouter);
 app.use("/api/admin", analyticsRouter);
+app.use("/api/notifications", notificationsRouter);
 
 if (env.ENV === "development") {
   app.use("/dev", devRouter);

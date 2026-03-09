@@ -1,126 +1,273 @@
-# Intelligent Employee Wellbeing Management System
+# Thrive HQ
 
-Production-oriented MVP monorepo with:
+Employee Wellbeing Intelligence Platform
 
-- `backend`: Express, Prisma, JWT auth, wellbeing scoring, recommendation generation, analytics, secure development seed accounts, and a Python DeepFace bridge.
-- `frontend`: React, Vite, Tailwind CSS, Framer Motion, responsive dashboards, and development-only login hints.
+Thrive HQ is a multi-tenant internal SaaS platform for workforce wellbeing intelligence. Companies use it to run structured employee check-ins, monitor wellbeing trends over time, identify burnout risk earlier, manage employee access centrally, and review actionable analytics without exposing data across tenants.
 
-## Workspace structure
+## What it does
 
-- `backend/`
-- `frontend/`
-- `Makefile`
+- Structured employee check-ins with wellbeing scoring and burnout risk classification
+- Multi-tenant company isolation across users, history, analytics, notifications, and audit logs
+- Admin-controlled employee lifecycle management
+- Employee dashboards with personal history, recommendations, and reminders
+- Admin dashboards with company analytics, recent activity, alerts, search, and drill-down history
+- Guest admin and guest employee demos with 7-day expiration and anti-abuse checks
+- Background job processing for analytics aggregation, notifications, demo expiry, and optional experimental emotion analysis
+- OpenAPI documentation served from the backend
+
+Optional experimental emotion analysis is supported as a secondary signal only. It is not the primary product feature.
+
+## Architecture
+
+### Frontend
+
+- React 19
+- Vite
+- Tailwind CSS
+- Framer Motion
+- React Query
+
+The frontend is organized around a public landing page, role-specific login, and a protected app shell with separate admin and employee flows.
+
+### Backend
+
+- Express
+- Prisma
+- SQLite for local development
+- JWT authentication
+- Zod validation
+
+The backend exposes role-scoped routes:
+
+- `/api/auth`
+- `/api/demo`
+- `/api/employee`
+- `/api/admin`
+- `/api/notifications`
+- `/api/docs`
+
+### Background processing
+
+Heavy or non-critical work is pushed into an asynchronous background job system backed by the database queue:
+
+- analytics aggregation
+- notification evaluation
+- demo expiry enforcement
+- optional experimental emotion analysis
+
+This keeps the request-response path fast without requiring deployment-specific infrastructure in this repository.
+
+## Multi-tenant design
+
+Each company is isolated by `companyId`.
+
+- Admins only see employees, history, analytics, logs, and notifications for their own company.
+- Employees only see their own personal data.
+- Admin employee management actions are scoped to the admin's company.
+- Wellbeing entries, notifications, audit logs, analytics snapshots, and demo access records are all company-aware.
+
+## Admin workflow
+
+1. Sign in through `/admin-login`
+2. Open the admin overview dashboard
+3. Review company metrics, high-risk employees, alerts, and recent check-ins
+4. Use Employee Management to:
+   - create employee accounts
+   - edit employee profile data
+   - reset employee passwords
+   - deactivate employees
+   - open full employee history
+5. Use the Audit Trail page to review important actions and traceability events
+
+## Employee workflow
+
+1. Sign in through `/login`
+2. Open the employee dashboard
+3. Review latest wellbeing result, personal analytics, recommendations, and reminders
+4. Submit new check-ins with:
+   - stress level
+   - mood level
+   - workload level
+   - sleep hours
+   - work-life balance rating
+   - job satisfaction
+   - support needed
+   - optional notes
+5. Review the full personal history page
+
+## Guest demo access
+
+Thrive HQ includes:
+
+- Guest Admin
+- Guest Employee
+
+Demo characteristics:
+
+- lasts 7 days
+- persists for that duration
+- expires automatically afterward
+- is protected with browser token, device fingerprint, and IP association checks
+
+The frontend can launch demo sessions from the landing page or login pages.
+
+## Audit log and notification system
+
+Important actions are recorded in `audit_logs`, including events such as:
+
+- employee created
+- employee updated
+- employee deactivated
+- password reset
+- employee check-in submitted
+- analytics viewed
+
+Notifications are generated for cases such as:
+
+- high burnout risk
+- repeated high stress
+
+Admin notifications appear in the workspace shell and dashboard. Employee notifications are also supported.
+
+## API documentation
+
+OpenAPI JSON:
+
+- `http://localhost:4000/api/openapi.json`
+
+Swagger UI:
+
+- `http://localhost:4000/api/docs`
+
+Key documented areas include:
+
+- authentication
+- demo access
+- employee check-ins
+- employee history/dashboard
+- admin analytics
+- employee management
 
 ## Local development
+
+This repository is configured for `pnpm`.
 
 ### 1. Install dependencies
 
 From the repo root:
 
-- `npm install`
-- `npm --prefix backend install`
-- `npm --prefix frontend install`
+- `pnpm install`
 
-### 2. Configure environment
+### 2. Prepare the backend environment
 
-Local development now works without a populated `backend/.env` file.
+Local development works without a populated `backend/.env` file.
 
-- Backend development defaults:
-  - `DATABASE_URL=file:./dev.db`
-  - `JWT_SECRET=development-only-jwt-secret-change-me`
-  - `FRONTEND_URL=http://localhost:5173`
-- Optional overrides:
-  - copy `backend/.env.example` to `backend/.env`
-  - copy `frontend/.env.example` to `frontend/.env`
+Default development values:
 
-Production should still provide explicit secure environment variables.
+- `DATABASE_URL=file:./dev.db`
+- `JWT_SECRET=development-only-jwt-secret-change-me`
+- `FRONTEND_URL=http://localhost:5173`
 
-### 3. Prepare the database
+Optional overrides:
 
-- `npm --prefix backend run prisma:generate`
-- `npm --prefix backend run prisma:migrate`
+- copy `backend/.env.example` to `backend/.env`
+- copy `frontend/.env.example` to `frontend/.env`
 
-### 4. Seed the default accounts
+### 3. Prepare Prisma
 
-- `npm run seed`
-- or `make seed`
+- `pnpm run prisma:generate`
+- `pnpm run prisma:migrate`
 
-If you want fresh local demo passwords:
+### 4. Seed default local accounts
 
-- `npm run seed:regenerate`
-- or `make seed-regenerate`
+- `pnpm run seed`
 
-In development, the seed flow creates or refreshes:
+To regenerate fresh local passwords:
 
-- `dev-login-credentials.txt` in the repo root
+- `pnpm run seed:regenerate`
 
-That file includes:
+This creates `dev-login-credentials.txt` in the repo root.
+
+The file includes:
 
 - timestamp
 - frontend URL
 - backend URL
-- employee login URL
-- admin login URL
+- employee login route
+- admin login route
 - seeded admin credentials
 - seeded employee credentials
-- exact login steps for both roles
+- exact access steps
+- API docs URL
 
-`dev-login-credentials.txt` is gitignored and must stay local-only.
+`dev-login-credentials.txt` is gitignored and must remain local-only.
 
 ### 5. Start the backend
 
-- `npm run dev:backend`
+- `pnpm run dev:backend`
 
-Backend local URL:
+Backend URLs:
 
 - `http://localhost:4000`
-
-Health check:
-
 - `http://localhost:4000/health`
+- `http://localhost:4000/api/docs`
 
 ### 6. Start the frontend
 
-- `npm run dev:frontend`
+- `pnpm run dev:frontend`
 
-Frontend local URL:
+Frontend URL:
 
 - `http://localhost:5173`
 
 ## Accessing the app
 
-Employee login page:
+Employee login:
 
 - `http://localhost:5173/login`
 
-Admin login page:
+Admin login:
 
 - `http://localhost:5173/admin-login`
 
-Use the matching credentials written to `dev-login-credentials.txt`:
+Use the credentials written to `dev-login-credentials.txt`.
 
-- `ADMIN ACCOUNT` is for `http://localhost:5173/admin-login`
-- `EMPLOYEE ACCOUNT` is for `http://localhost:5173/login`
+- `ADMIN ACCOUNT` belongs to the admin login page
+- `EMPLOYEE ACCOUNT` belongs to the employee login page
 
 Expected behavior:
 
-- admin accounts are redirected to the admin dashboard
-- employee accounts are redirected to the employee dashboard
-- admins cannot access employee-only wellbeing endpoints
-- employees cannot access admin-only analytics endpoints
+- admin users land on the admin workspace
+- employee users land on the employee workspace
+- admins cannot access employee-only routes
+- employees cannot access admin-only routes
 
-## DeepFace support
+## Tests
 
-If you want local media analysis with DeepFace:
+Backend tests:
+
+- `pnpm run test:backend`
+
+Current minimal coverage includes:
+
+- authentication for seeded accounts
+- admin/employee route protection
+- wellbeing scoring behavior
+
+## Optional experimental media analysis
+
+If you want local DeepFace support:
 
 - `pip install -r backend/python/requirements.txt`
 
-If Python or DeepFace dependencies are unavailable, check-ins still succeed and the backend falls back gracefully.
+If Python or DeepFace is unavailable, check-ins still succeed and the platform falls back gracefully.
 
 ## Security notes
 
-- `dev-login-credentials.txt` is for local development only.
-- Do not commit `dev-login-credentials.txt`, populated `.env` files, or real credentials.
-- Passwords are never rendered in the frontend UI.
-- Passwords are never returned by public auth, wellbeing, or analytics API responses.
-- Production should use explicit secure environment variables rather than generated development defaults.
+- `dev-login-credentials.txt` is for local development only
+- do not commit `dev-login-credentials.txt`
+- passwords are not exposed in frontend UI
+- passwords are not returned in public API responses
+- employees do not self-register
+- development credential generation is development-only
+- production should use explicit secure environment variables

@@ -12,63 +12,197 @@ enum Role {
   EMPLOYEE
 }
 
-enum RiskLevel {
+enum UserStatus {
+  ACTIVE
+  DEACTIVATED
+}
+
+enum BurnoutRisk {
   LOW
-  MEDIUM
+  MODERATE
   HIGH
   CRITICAL
 }
 
+enum BackgroundJobType {
+  EMOTION_ANALYSIS
+  ANALYTICS_AGGREGATION
+  NOTIFICATION_EVALUATION
+  DEMO_EXPIRY
+}
+
+enum BackgroundJobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum NotificationType {
+  HIGH_RISK
+  REPEATED_STRESS
+  SYSTEM
+  DEMO
+}
+
+enum DemoAccessStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+}
+
+model Company {
+  id                String             @id @default(cuid())
+  companyName       String
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  users             User[]
+  wellbeingEntries  WellbeingEntry[]
+  notifications     Notification[]
+  auditLogs         AuditLog[]
+  backgroundJobs    BackgroundJob[]
+  analyticsSnapshot AnalyticsSnapshot?
+  demoAccesses      DemoAccess[]
+}
+
 model User {
-  id               String           @id @default(cuid())
-  email            String           @unique
-  passwordHash     String
-  fullName         String
-  role             Role
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
-  wellbeingEntries WellbeingEntry[]
-  recommendations  Recommendation[]
+  id                  String           @id @default(cuid())
+  companyId           String
+  fullName            String
+  email               String           @unique
+  passwordHash        String
+  role                Role
+  status              UserStatus       @default(ACTIVE)
+  department          String?
+  isDemo              Boolean          @default(false)
+  demoExpiresAt       DateTime?
+  createdById         String?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+  company             Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy           User?            @relation("EmployeeCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdEmployees    User[]           @relation("EmployeeCreator")
+  wellbeingEntries    WellbeingEntry[]
+  notifications       Notification[]
+  auditLogsAsActor    AuditLog[]       @relation("AuditActor")
+  guestAdminAccesses  DemoAccess[]     @relation("DemoAdminUser")
+  guestEmployeeAccess DemoAccess[]     @relation("DemoEmployeeUser")
+
+  @@index([companyId, role, status])
+  @@index([companyId, department])
 }
 
 model WellbeingEntry {
-  id                     String           @id @default(cuid())
-  userId                 String
-  moodScore              Int
-  stressScore            Int
-  sleepHours             Float
-  energyScore            Int
-  workloadScore          Int
-  notes                  String?
-  sentimentScore         Float
-  riskScore              Int
-  riskLevel              RiskLevel
-  aiSummary              String
-  emotionSummary         String?
-  recommendationSnapshot String
-  deepfaceStatus         String?
-  mediaType              String?
-  createdAt              DateTime         @default(now())
-  updatedAt              DateTime         @updatedAt
-  user                   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  recommendations        Recommendation[]
+  id                         String       @id @default(cuid())
+  userId                     String
+  companyId                  String
+  moodLevel                  Int
+  stressLevel                Int
+  workloadLevel              Int
+  sleepHours                 Float
+  workLifeBalanceRating      Int
+  jobSatisfaction            Int
+  supportNeeded              Boolean
+  notes                      String?
+  wellbeingScore             Int
+  burnoutRisk                BurnoutRisk
+  recommendation             String
+  experimentalEmotionSummary String?
+  experimentalSignalStatus   String?
+  experimentalMediaType      String?
+  experimentalMediaPath      String?
+  processedAt                DateTime?
+  createdAt                  DateTime     @default(now())
+  updatedAt                  DateTime     @updatedAt
+  user                       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company                    Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+  @@index([companyId, createdAt])
+  @@index([companyId, burnoutRisk, createdAt])
 }
 
-model Recommendation {
-  id          String         @id @default(cuid())
-  userId      String
-  entryId     String
-  category    String
-  title       String
-  description String
-  priority    Int
-  createdAt   DateTime       @default(now())
-  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  entry       WellbeingEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+model Notification {
+  id         String           @id @default(cuid())
+  userId     String
+  companyId  String
+  message    String
+  type       NotificationType
+  readStatus Boolean          @default(false)
+  createdAt  DateTime         @default(now())
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company    Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
-  @@index([userId, createdAt])
-  @@index([entryId])
+  @@index([userId, readStatus, createdAt])
+  @@index([companyId, createdAt])
 }
 
+model AuditLog {
+  id          String    @id @default(cuid())
+  companyId   String
+  actorUserId String?
+  action      String
+  entityType  String
+  entityId    String?
+  metadata    String?
+  timestamp   DateTime  @default(now())
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  actor       User?     @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, timestamp])
+  @@index([actorUserId, timestamp])
+}
+
+model BackgroundJob {
+  id          String              @id @default(cuid())
+  companyId   String?
+  type        BackgroundJobType
+  status      BackgroundJobStatus @default(QUEUED)
+  payload     String
+  attempts    Int                 @default(0)
+  availableAt DateTime            @default(now())
+  processedAt DateTime?
+  lastError   String?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  company     Company?            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([status, availableAt])
+  @@index([companyId, status])
+}
+
+model AnalyticsSnapshot {
+  id                      String   @id @default(cuid())
+  companyId               String   @unique
+  totalEmployees          Int      @default(0)
+  totalCheckIns           Int      @default(0)
+  averageWellbeingScore   Int      @default(0)
+  highRiskEmployees       Int      @default(0)
+  stressTrend             String   @default("[]")
+  moodDistribution        String   @default("{}")
+  burnoutRiskDistribution String   @default("{}")
+  recentCheckIns          String   @default("[]")
+  updatedAt               DateTime @updatedAt
+  company                 Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+}
+
+model DemoAccess {
+  id                String           @id @default(cuid())
+  companyId         String
+  guestAdminUserId  String           @unique
+  guestEmployeeId   String           @unique
+  deviceHash        String
+  browserToken      String
+  ipAddress         String
+  status            DemoAccessStatus @default(ACTIVE)
+  expiresAt         DateTime
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  company           Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  guestAdminUser    User             @relation("DemoAdminUser", fields: [guestAdminUserId], references: [id], onDelete: Cascade)
+  guestEmployeeUser User             @relation("DemoEmployeeUser", fields: [guestEmployeeId], references: [id], onDelete: Cascade)
+
+  @@index([deviceHash, expiresAt])
+  @@index([browserToken, expiresAt])
+  @@index([ipAddress, expiresAt])
+}

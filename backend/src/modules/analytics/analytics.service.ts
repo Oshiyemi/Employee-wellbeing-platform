@@ -1,223 +1,221 @@
-import { Role } from "@prisma/client";
+import { BackgroundJobType, BurnoutRisk, Role, UserStatus } from "@prisma/client";
 import { prisma } from "../../config/prisma";
+import { rebuildAnalyticsSnapshot } from "../../services/analytics-snapshot.service";
+import { createAuditLog } from "../../services/audit-log.service";
+import { queueBackgroundJob } from "../../services/background-jobs.service";
+import { HttpError } from "../../utils/http-error";
 import {
   buildPaginationMeta,
   resolvePagination,
   type PaginationInput
 } from "../../utils/pagination";
+import { hashPassword } from "../../utils/password";
 
-const parseEmotion = (value?: string | null) => {
-  if (!value) {
-    return null;
-  }
-
+const parseJson = <T>(value: string, fallback: T) => {
   try {
-    return JSON.parse(value) as {
-      dominantEmotion?: string;
-    };
+    return JSON.parse(value) as T;
   } catch {
-    return null;
+    return fallback;
   }
 };
 
-const startOfToday = () => {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return today;
+const toEmployeeSummary = (employee: {
+  id: string;
+  fullName: string;
+  email: string;
+  department: string | null;
+  status: UserStatus;
+  wellbeingEntries: {
+    wellbeingScore: number;
+    burnoutRisk: BurnoutRisk;
+    createdAt: Date;
+  }[];
+  _count: {
+    wellbeingEntries: number;
+  };
+}) => {
+  const latest = employee.wellbeingEntries[0] ?? null;
+
+  return {
+    id: employee.id,
+    fullName: employee.fullName,
+    email: employee.email,
+    department: employee.department,
+    status: employee.status.toLowerCase(),
+    totalCheckIns: employee._count.wellbeingEntries,
+    latestWellbeingScore: latest?.wellbeingScore ?? null,
+    latestBurnoutRisk: latest?.burnoutRisk.toLowerCase() ?? "unknown",
+    latestCheckInAt: latest?.createdAt ?? null
+  };
 };
 
-const createDailyBuckets = (days: number) => {
-  const bucket: { date: string; averageRiskScore: number; count: number }[] = [];
+const getCompanySnapshot = async (companyId: string) => {
+  const snapshot = await prisma.analyticsSnapshot.findUnique({
+    where: { companyId }
+  });
 
-  for (let offset = days - 1; offset >= 0; offset -= 1) {
-    const date = new Date();
-    date.setDate(date.getDate() - offset);
-    date.setHours(0, 0, 0, 0);
-
-    bucket.push({
-      date: date.toISOString().slice(0, 10),
-      averageRiskScore: 0,
-      count: 0
-    });
+  if (!snapshot) {
+    return rebuildAnalyticsSnapshot(companyId);
   }
 
-  return bucket;
+  return {
+    totalEmployees: snapshot.totalEmployees,
+    totalCheckIns: snapshot.totalCheckIns,
+    averageWellbeingScore: snapshot.averageWellbeingScore,
+    highRiskEmployees: snapshot.highRiskEmployees,
+    stressTrend: parseJson(snapshot.stressTrend, [] as never[]),
+    moodDistribution: parseJson(snapshot.moodDistribution, {} as Record<string, number>),
+    burnoutRiskDistribution: parseJson(
+      snapshot.burnoutRiskDistribution,
+      {} as Record<string, number>
+    ),
+    recentCheckIns: parseJson(snapshot.recentCheckIns, [] as never[])
+  };
 };
 
-const deriveTrend = (current?: number, previous?: number) => {
-  if (current == null || previous == null) {
-    return "stable";
-  }
-
-  const delta = current - previous;
-
-  if (delta >= 7) {
-    return "declining";
-  }
-
-  if (delta <= -7) {
-    return "improving";
-  }
-
-  return "stable";
-};
-
-export const getAdminOverview = async () => {
-  const sevenDaysAgo = new Date(Date.now() - 1000 * 60 * 60 * 24 * 7);
-  const [totalEmployees, employees, recentEntries, todayEntries] = await prisma.$transaction([
-    prisma.user.count({
-      where: { role: Role.EMPLOYEE }
-    }),
+export const getAdminOverview = async (input: {
+  companyId: string;
+  adminUserId: string;
+}) => {
+  const [snapshot, employees, alerts] = await Promise.all([
+    getCompanySnapshot(input.companyId),
     prisma.user.findMany({
-      where: { role: Role.EMPLOYEE },
+      where: {
+        companyId: input.companyId,
+        role: Role.EMPLOYEE,
+        status: UserStatus.ACTIVE
+      },
       select: {
         id: true,
         fullName: true,
         email: true,
+        department: true,
         wellbeingEntries: {
           orderBy: {
             createdAt: "desc"
           },
-          take: 2,
+          take: 1,
           select: {
-            riskScore: true,
-            riskLevel: true,
-            emotionSummary: true,
+            wellbeingScore: true,
+            burnoutRisk: true,
             createdAt: true
           }
         }
       }
     }),
-    prisma.wellbeingEntry.findMany({
+    prisma.notification.findMany({
       where: {
-        createdAt: {
-          gte: sevenDaysAgo
-        }
+        companyId: input.companyId,
+        userId: input.adminUserId
       },
       orderBy: {
         createdAt: "desc"
       },
-      select: {
-        riskScore: true,
-        createdAt: true
-      }
-    }),
-    prisma.wellbeingEntry.count({
-      where: {
-        createdAt: {
-          gte: startOfToday()
-        }
-      }
+      take: 6
     })
   ]);
-
-  const latestEntries = employees
-    .map((employee) => employee.wellbeingEntries[0])
-    .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
-
-  const averageRiskScore = latestEntries.length
-    ? Math.round(latestEntries.reduce((sum, entry) => sum + entry.riskScore, 0) / latestEntries.length)
-    : 0;
-
-  const riskDistribution = latestEntries.reduce<Record<string, number>>(
-    (accumulator, entry) => {
-      const key = entry.riskLevel.toLowerCase();
-      accumulator[key] = (accumulator[key] ?? 0) + 1;
-      return accumulator;
-    },
-    { low: 0, medium: 0, high: 0, critical: 0 }
-  );
-
-  const criticalCount = latestEntries.filter((entry) => entry.riskLevel === "CRITICAL").length;
-  const buckets = createDailyBuckets(7);
-  const bucketMap = new Map(buckets.map((bucket) => [bucket.date, bucket]));
-
-  for (const entry of recentEntries) {
-    const key = entry.createdAt.toISOString().slice(0, 10);
-    const bucket = bucketMap.get(key);
-
-    if (bucket) {
-      bucket.averageRiskScore += entry.riskScore;
-      bucket.count += 1;
-    }
-  }
-
-  const trend = buckets.map((bucket) => ({
-    date: bucket.date,
-    averageRiskScore: bucket.count ? Math.round(bucket.averageRiskScore / bucket.count) : 0,
-    submissions: bucket.count
-  }));
-
-  const emotionSignals = latestEntries.reduce<Record<string, number>>((accumulator, entry) => {
-    const dominantEmotion = parseEmotion(entry.emotionSummary)?.dominantEmotion;
-
-    if (dominantEmotion) {
-      accumulator[dominantEmotion] = (accumulator[dominantEmotion] ?? 0) + 1;
-    }
-
-    return accumulator;
-  }, {});
 
   const highRiskEmployees = employees
     .map((employee) => ({
       id: employee.id,
       fullName: employee.fullName,
       email: employee.email,
-      latestEntry: employee.wellbeingEntries[0] ?? null,
-      previousEntry: employee.wellbeingEntries[1] ?? null
+      department: employee.department,
+      latestEntry: employee.wellbeingEntries[0] ?? null
     }))
-    .filter((employee) => (employee.latestEntry?.riskScore ?? 0) >= 60)
-    .sort((left, right) => (right.latestEntry?.riskScore ?? 0) - (left.latestEntry?.riskScore ?? 0))
+    .filter(
+      (employee) =>
+        employee.latestEntry?.burnoutRisk === BurnoutRisk.HIGH ||
+        employee.latestEntry?.burnoutRisk === BurnoutRisk.CRITICAL
+    )
+    .sort(
+      (left, right) =>
+        (right.latestEntry?.wellbeingScore ?? 0) - (left.latestEntry?.wellbeingScore ?? 0)
+    )
     .slice(0, 6)
     .map((employee) => ({
       id: employee.id,
       fullName: employee.fullName,
       email: employee.email,
-      riskScore: employee.latestEntry?.riskScore ?? 0,
-      riskLevel: employee.latestEntry?.riskLevel.toLowerCase() ?? "unknown",
-      trend: deriveTrend(employee.latestEntry?.riskScore, employee.previousEntry?.riskScore),
+      department: employee.department,
+      wellbeingScore: employee.latestEntry?.wellbeingScore ?? 0,
+      burnoutRisk: employee.latestEntry?.burnoutRisk.toLowerCase() ?? "unknown",
       createdAt: employee.latestEntry?.createdAt ?? null
     }));
 
+  await createAuditLog({
+    companyId: input.companyId,
+    actorUserId: input.adminUserId,
+    action: "admin.viewed_analytics",
+    entityType: "analytics",
+    entityId: input.companyId
+  });
+
   return {
     summary: {
-      totalEmployees,
-      submittedToday: todayEntries,
-      averageRiskScore,
-      criticalCount
+      totalEmployees: snapshot.totalEmployees,
+      totalCheckIns: snapshot.totalCheckIns,
+      averageWellbeingScore: snapshot.averageWellbeingScore,
+      highRiskEmployees: snapshot.highRiskEmployees
     },
-    riskDistribution,
-    trend,
-    emotionSignals,
-    highRiskEmployees
+    charts: {
+      stressTrend: snapshot.stressTrend,
+      moodDistribution: snapshot.moodDistribution,
+      burnoutRiskDistribution: snapshot.burnoutRiskDistribution
+    },
+    highRiskEmployees,
+    recentCheckIns: snapshot.recentCheckIns,
+    alerts: alerts.map((alert) => ({
+      id: alert.id,
+      message: alert.message,
+      type: alert.type.toLowerCase(),
+      readStatus: alert.readStatus,
+      createdAt: alert.createdAt
+    }))
   };
 };
 
-export const getAdminEmployees = async (pagination: PaginationInput) => {
-  const { page, pageSize, skip, take } = resolvePagination(pagination);
+export const getAdminEmployees = async (input: {
+  companyId: string;
+  pagination: PaginationInput;
+  search?: string;
+}) => {
+  const { page, pageSize, skip, take } = resolvePagination(input.pagination);
+  const search = input.search?.trim();
+  const where = {
+    companyId: input.companyId,
+    role: Role.EMPLOYEE,
+    ...(search
+      ? {
+          OR: [
+            { fullName: { contains: search } },
+            { email: { contains: search } },
+            { department: { contains: search } }
+          ]
+        }
+      : {})
+  };
   const [total, employees] = await prisma.$transaction([
-    prisma.user.count({
-      where: { role: Role.EMPLOYEE }
-    }),
+    prisma.user.count({ where }),
     prisma.user.findMany({
-      where: { role: Role.EMPLOYEE },
-      orderBy: {
-        fullName: "asc"
-      },
+      where,
+      orderBy: [{ status: "asc" }, { fullName: "asc" }],
       skip,
       take,
       select: {
         id: true,
         fullName: true,
         email: true,
+        department: true,
+        status: true,
         wellbeingEntries: {
           orderBy: {
             createdAt: "desc"
           },
-          take: 2,
+          take: 1,
           select: {
-            riskScore: true,
-            riskLevel: true,
+            wellbeingScore: true,
+            burnoutRisk: true,
             createdAt: true
           }
         },
@@ -229,41 +227,356 @@ export const getAdminEmployees = async (pagination: PaginationInput) => {
       }
     })
   ]);
-  const employeeIds = employees.map((employee) => employee.id);
-  const averageRiskScores = employeeIds.length
-    ? await prisma.wellbeingEntry.groupBy({
-        by: ["userId"],
-        where: {
-          userId: {
-            in: employeeIds
-          }
-        },
-        _avg: {
-          riskScore: true
-        }
-      })
-    : [];
-  const averageRiskScoreMap = new Map(
-    averageRiskScores.map((entry) => [entry.userId, Math.round(entry._avg.riskScore ?? 0)])
-  );
 
   return {
-    employees: employees.map((employee) => {
-      const latest = employee.wellbeingEntries[0];
-      const previous = employee.wellbeingEntries[1];
+    employees: employees.map(toEmployeeSummary),
+    pagination: buildPaginationMeta({
+      total,
+      page,
+      pageSize
+    })
+  };
+};
 
-      return {
-        id: employee.id,
-        fullName: employee.fullName,
-        email: employee.email,
-        totalCheckIns: employee._count.wellbeingEntries,
-        averageRiskScore: averageRiskScoreMap.get(employee.id) ?? 0,
-        latestRiskScore: latest?.riskScore ?? null,
-        latestRiskLevel: latest?.riskLevel.toLowerCase() ?? "unknown",
-        latestCheckInAt: latest?.createdAt ?? null,
-        trend: deriveTrend(latest?.riskScore, previous?.riskScore)
-      };
+export const getEmployeeProfile = async (input: {
+  companyId: string;
+  adminUserId: string;
+  employeeId: string;
+  pagination: PaginationInput;
+}) => {
+  const employee = await prisma.user.findFirst({
+    where: {
+      id: input.employeeId,
+      companyId: input.companyId,
+      role: Role.EMPLOYEE
+    },
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      department: true,
+      status: true,
+      createdAt: true
+    }
+  });
+
+  if (!employee) {
+    throw new HttpError(404, "Employee not found");
+  }
+
+  const { page, pageSize, skip, take } = resolvePagination(input.pagination);
+  const [entries, total] = await prisma.$transaction([
+    prisma.wellbeingEntry.findMany({
+      where: {
+        userId: input.employeeId,
+        companyId: input.companyId
+      },
+      orderBy: {
+        createdAt: "desc"
+      },
+      skip,
+      take
     }),
+    prisma.wellbeingEntry.count({
+      where: {
+        userId: input.employeeId,
+        companyId: input.companyId
+      }
+    })
+  ]);
+
+  await createAuditLog({
+    companyId: input.companyId,
+    actorUserId: input.adminUserId,
+    action: "admin.viewed_employee_profile",
+    entityType: "user",
+    entityId: input.employeeId
+  });
+
+  return {
+    employee,
+    history: {
+      entries: entries.map((entry) => ({
+        id: entry.id,
+        wellbeingScore: entry.wellbeingScore,
+        burnoutRisk: entry.burnoutRisk.toLowerCase(),
+        stressLevel: entry.stressLevel,
+        moodLevel: entry.moodLevel,
+        workloadLevel: entry.workloadLevel,
+        sleepHours: entry.sleepHours,
+        workLifeBalanceRating: entry.workLifeBalanceRating,
+        jobSatisfaction: entry.jobSatisfaction,
+        supportNeeded: entry.supportNeeded,
+        recommendation: entry.recommendation,
+        notes: entry.notes,
+        createdAt: entry.createdAt
+      })),
+      pagination: buildPaginationMeta({
+        total,
+        page,
+        pageSize
+      })
+    }
+  };
+};
+
+export const createEmployee = async (input: {
+  companyId: string;
+  actorUserId: string;
+  fullName: string;
+  email: string;
+  password: string;
+  department?: string;
+}) => {
+  const existing = await prisma.user.findUnique({
+    where: {
+      email: input.email.toLowerCase()
+    }
+  });
+
+  if (existing) {
+    throw new HttpError(409, "An account already exists for that email");
+  }
+
+  const employee = await prisma.user.create({
+    data: {
+      companyId: input.companyId,
+      fullName: input.fullName.trim(),
+      email: input.email.toLowerCase(),
+      passwordHash: await hashPassword(input.password),
+      role: Role.EMPLOYEE,
+      department: input.department?.trim() || null,
+      createdById: input.actorUserId
+    },
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      department: true,
+      status: true,
+      wellbeingEntries: {
+        take: 1,
+        orderBy: {
+          createdAt: "desc"
+        },
+        select: {
+          wellbeingScore: true,
+          burnoutRisk: true,
+          createdAt: true
+        }
+      },
+      _count: {
+        select: {
+          wellbeingEntries: true
+        }
+      }
+    }
+  });
+
+  await Promise.all([
+    createAuditLog({
+      companyId: input.companyId,
+      actorUserId: input.actorUserId,
+      action: "admin.created_employee",
+      entityType: "user",
+      entityId: employee.id,
+      metadata: {
+        email: employee.email,
+        department: employee.department
+      }
+    }),
+    queueBackgroundJob({
+      companyId: input.companyId,
+      type: BackgroundJobType.ANALYTICS_AGGREGATION,
+      payload: {
+        companyId: input.companyId
+      }
+    })
+  ]);
+
+  return toEmployeeSummary(employee);
+};
+
+export const updateEmployee = async (input: {
+  companyId: string;
+  actorUserId: string;
+  employeeId: string;
+  fullName: string;
+  department?: string;
+}) => {
+  const employee = await prisma.user.findFirst({
+    where: {
+      id: input.employeeId,
+      companyId: input.companyId,
+      role: Role.EMPLOYEE
+    }
+  });
+
+  if (!employee) {
+    throw new HttpError(404, "Employee not found");
+  }
+
+  const updated = await prisma.user.update({
+    where: {
+      id: input.employeeId
+    },
+    data: {
+      fullName: input.fullName.trim(),
+      department: input.department?.trim() || null
+    },
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      department: true,
+      status: true,
+      wellbeingEntries: {
+        take: 1,
+        orderBy: {
+          createdAt: "desc"
+        },
+        select: {
+          wellbeingScore: true,
+          burnoutRisk: true,
+          createdAt: true
+        }
+      },
+      _count: {
+        select: {
+          wellbeingEntries: true
+        }
+      }
+    }
+  });
+
+  await createAuditLog({
+    companyId: input.companyId,
+    actorUserId: input.actorUserId,
+    action: "admin.updated_employee",
+    entityType: "user",
+    entityId: input.employeeId
+  });
+
+  return toEmployeeSummary(updated);
+};
+
+export const deactivateEmployee = async (input: {
+  companyId: string;
+  actorUserId: string;
+  employeeId: string;
+}) => {
+  const employee = await prisma.user.findFirst({
+    where: {
+      id: input.employeeId,
+      companyId: input.companyId,
+      role: Role.EMPLOYEE
+    }
+  });
+
+  if (!employee) {
+    throw new HttpError(404, "Employee not found");
+  }
+
+  await prisma.user.update({
+    where: { id: input.employeeId },
+    data: {
+      status: UserStatus.DEACTIVATED
+    }
+  });
+
+  await Promise.all([
+    createAuditLog({
+      companyId: input.companyId,
+      actorUserId: input.actorUserId,
+      action: "admin.deactivated_employee",
+      entityType: "user",
+      entityId: input.employeeId
+    }),
+    queueBackgroundJob({
+      companyId: input.companyId,
+      type: BackgroundJobType.ANALYTICS_AGGREGATION,
+      payload: {
+        companyId: input.companyId
+      }
+    })
+  ]);
+};
+
+export const resetEmployeePassword = async (input: {
+  companyId: string;
+  actorUserId: string;
+  employeeId: string;
+  password: string;
+}) => {
+  const employee = await prisma.user.findFirst({
+    where: {
+      id: input.employeeId,
+      companyId: input.companyId,
+      role: Role.EMPLOYEE
+    }
+  });
+
+  if (!employee) {
+    throw new HttpError(404, "Employee not found");
+  }
+
+  await prisma.user.update({
+    where: { id: input.employeeId },
+    data: {
+      passwordHash: await hashPassword(input.password)
+    }
+  });
+
+  await createAuditLog({
+    companyId: input.companyId,
+    actorUserId: input.actorUserId,
+    action: "admin.reset_employee_password",
+    entityType: "user",
+    entityId: input.employeeId
+  });
+};
+
+export const getAuditLogs = async (input: {
+  companyId: string;
+  pagination: PaginationInput;
+}) => {
+  const { page, pageSize, skip, take } = resolvePagination(input.pagination);
+  const [logs, total] = await prisma.$transaction([
+    prisma.auditLog.findMany({
+      where: {
+        companyId: input.companyId
+      },
+      include: {
+        actor: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true
+          }
+        }
+      },
+      orderBy: {
+        timestamp: "desc"
+      },
+      skip,
+      take
+    }),
+    prisma.auditLog.count({
+      where: {
+        companyId: input.companyId
+      }
+    })
+  ]);
+
+  return {
+    logs: logs.map((log) => ({
+      id: log.id,
+      action: log.action,
+      entityType: log.entityType,
+      entityId: log.entityId,
+      actor: log.actor,
+      timestamp: log.timestamp
+    })),
     pagination: buildPaginationMeta({
       total,
       page,

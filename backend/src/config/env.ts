@@ -30,7 +30,9 @@ const envSchema = z.object({
   DEV_SEED_TOKEN: z.string().optional(),
   PYTHON_BIN: z.string().default("python"),
   DEEPFACE_SAMPLE_FPS: z.coerce.number().int().min(1).default(1),
-  DEEPFACE_MAX_FRAMES: z.coerce.number().int().min(1).max(12).default(5)
+  DEEPFACE_MAX_FRAMES: z.coerce.number().int().min(1).max(12).default(5),
+  DEMO_ACCESS_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+  BACKGROUND_JOB_POLL_MS: z.coerce.number().int().min(500).default(3000)
 });
 
 const parsed = envSchema.safeParse(process.env);

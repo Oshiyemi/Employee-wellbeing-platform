@@ -5,7 +5,7 @@ import { AuthProvider } from "../features/auth/auth-context";
 
 const ThemeBoot = () => {
   useEffect(() => {
-    const preferred = window.localStorage.getItem("iewms-theme");
+    const preferred = window.localStorage.getItem("thrive-hq-theme");
     const isDark = preferred
       ? preferred === "dark"
       : window.matchMedia("(prefers-color-scheme: dark)").matches;

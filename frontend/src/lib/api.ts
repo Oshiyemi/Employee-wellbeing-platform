@@ -1,12 +1,17 @@
 import { clearStoredSession, getStoredSession } from "./auth-storage";
 import type {
   AdminOverview,
-  EmployeeOverview,
-  Entry,
+  CheckInEntry,
+  CreateEmployeeInput,
+  EmployeeDashboard,
+  EmployeeProfile,
+  Notification,
   PaginatedAdminEmployees,
+  PaginatedAuditLogs,
   PaginatedHistory,
-  Recommendation,
+  ResetEmployeePasswordInput,
   Session,
+  UpdateEmployeeInput,
   User
 } from "./types";
 
@@ -20,7 +25,7 @@ const withQuery = (path: string, params?: Record<string, string | number | undef
   const search = new URLSearchParams();
 
   Object.entries(params).forEach(([key, value]) => {
-    if (value != null) {
+    if (value != null && value !== "") {
       search.set(key, String(value));
     }
   });
@@ -41,7 +46,7 @@ class ApiError extends Error {
 const request = async <T>(path: string, init?: RequestInit, authenticated = true): Promise<T> => {
   const headers = new Headers(init?.headers ?? {});
 
-  if (!(init?.body instanceof FormData)) {
+  if (!(init?.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
@@ -73,41 +78,83 @@ const request = async <T>(path: string, init?: RequestInit, authenticated = true
 
 export const api = {
   login: (input: { email: string; password: string }) =>
-    request<Session>("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify(input)
-    }, false),
-  register: (input: { email: string; password: string; fullName: string }) =>
-    request<Session>("/api/auth/register", {
-      method: "POST",
-      body: JSON.stringify(input)
-    }, false),
+    request<Session>(
+      "/api/auth/login",
+      {
+        method: "POST",
+        body: JSON.stringify(input)
+      },
+      false
+    ),
+  demoAccess: (input: { role: "admin" | "employee"; deviceHash: string; browserToken: string }) =>
+    request<Session>(
+      "/api/demo/access",
+      {
+        method: "POST",
+        body: JSON.stringify(input)
+      },
+      false
+    ),
   me: async () => {
     const payload = await request<{ user: User }>("/api/auth/me");
     return payload.user;
   },
-  employeeOverview: () => request<EmployeeOverview>("/api/wellbeing/overview"),
-  history: (params?: { page?: number; pageSize?: number }) =>
-    request<PaginatedHistory>(withQuery("/api/wellbeing/history", params)),
-  recommendations: async () => {
-    const payload = await request<{ recommendations: Recommendation[] }>(
-      "/api/wellbeing/recommendations"
-    );
-    return payload.recommendations;
+  notifications: async () => {
+    const payload = await request<{ notifications: Notification[] }>("/api/notifications");
+    return payload.notifications;
   },
+  markNotificationRead: (notificationId: string) =>
+    request<{ message: string }>(`/api/notifications/${notificationId}/read`, {
+      method: "POST"
+    }),
+  employeeDashboard: () => request<EmployeeDashboard>("/api/employee/dashboard"),
+  history: (params?: { page?: number; pageSize?: number }) =>
+    request<PaginatedHistory>(withQuery("/api/employee/history", params)),
   submitCheckIn: async (payload: FormData) => {
-    const response = await request<{ entry: Entry }>(
-      "/api/wellbeing/check-ins",
-      {
-        method: "POST",
-        body: payload
-      }
-    );
+    const response = await request<{ entry: CheckInEntry }>("/api/employee/check-ins", {
+      method: "POST",
+      body: payload
+    });
     return response.entry;
   },
   adminOverview: () => request<AdminOverview>("/api/admin/overview"),
-  adminEmployees: (params?: { page?: number; pageSize?: number }) =>
-    request<PaginatedAdminEmployees>(withQuery("/api/admin/employees", params))
+  adminEmployees: (params?: { page?: number; pageSize?: number; search?: string }) =>
+    request<PaginatedAdminEmployees>(withQuery("/api/admin/employees", params)),
+  adminEmployeeProfile: (employeeId: string, params?: { page?: number; pageSize?: number }) =>
+    request<EmployeeProfile>(withQuery(`/api/admin/employees/${employeeId}`, params)),
+  createEmployee: async (input: CreateEmployeeInput) => {
+    const payload = await request<{ employee: PaginatedAdminEmployees["employees"][number] }>(
+      "/api/admin/employees",
+      {
+        method: "POST",
+        body: JSON.stringify(input)
+      }
+    );
+
+    return payload.employee;
+  },
+  updateEmployee: async (employeeId: string, input: UpdateEmployeeInput) => {
+    const payload = await request<{ employee: PaginatedAdminEmployees["employees"][number] }>(
+      `/api/admin/employees/${employeeId}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(input)
+      }
+    );
+
+    return payload.employee;
+  },
+  deactivateEmployee: (employeeId: string) =>
+    request<{ message: string }>(`/api/admin/employees/${employeeId}/deactivate`, {
+      method: "POST"
+    }),
+  resetEmployeePassword: (employeeId: string, input: ResetEmployeePasswordInput) =>
+    request<{ message: string }>(`/api/admin/employees/${employeeId}/reset-password`, {
+      method: "POST",
+      body: JSON.stringify(input)
+    }),
+  auditLogs: (params?: { page?: number; pageSize?: number }) =>
+    request<PaginatedAuditLogs>(withQuery("/api/admin/audit-logs", params))
 };
 
 export { ApiError };

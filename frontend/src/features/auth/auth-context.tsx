@@ -1,20 +1,15 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type PropsWithChildren
-} from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { createContext, useContext, useEffect, useState, type PropsWithChildren } from "react";
 import { api } from "../../lib/api";
 import { clearStoredSession, getStoredSession, setStoredSession } from "../../lib/auth-storage";
+import { getDemoAccessIdentity } from "../../lib/demo-access";
 import type { Session } from "../../lib/types";
 
 type AuthContextValue = {
   session: Session | null;
   isReady: boolean;
   login: (payload: { email: string; password: string }) => Promise<Session>;
-  register: (payload: { email: string; password: string; fullName: string }) => Promise<Session>;
+  enterDemo: (role: "admin" | "employee") => Promise<Session>;
   logout: () => void;
   setSession: (session: Session | null) => void;
 };
@@ -22,6 +17,7 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider = ({ children }: PropsWithChildren) => {
+  const queryClient = useQueryClient();
   const [session, setSessionState] = useState<Session | null>(() => getStoredSession());
   const [isReady, setIsReady] = useState(false);
 
@@ -30,7 +26,9 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
 
     const sync = async () => {
       if (!session?.token) {
-        setIsReady(true);
+        if (!cancelled) {
+          setIsReady(true);
+        }
         return;
       }
 
@@ -38,7 +36,10 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
         const user = await api.me();
 
         if (!cancelled) {
-          const nextSession = { ...session, user };
+          const nextSession = {
+            ...session,
+            user
+          };
           setStoredSession(nextSession);
           setSessionState(nextSession);
         }
@@ -59,9 +60,19 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [session?.token]);
 
   const setSession = (nextSession: Session | null) => {
+    const shouldResetQueries =
+      !nextSession ||
+      !session ||
+      session.user.id !== nextSession.user.id ||
+      session.user.role !== nextSession.user.role;
+
+    if (shouldResetQueries) {
+      queryClient.clear();
+    }
+
     if (nextSession) {
       setStoredSession(nextSession);
     } else {
@@ -77,12 +88,12 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
     return nextSession;
   };
 
-  const register = async (payload: {
-    email: string;
-    password: string;
-    fullName: string;
-  }) => {
-    const nextSession = await api.register(payload);
+  const enterDemo = async (role: "admin" | "employee") => {
+    const identity = await getDemoAccessIdentity();
+    const nextSession = await api.demoAccess({
+      role,
+      ...identity
+    });
     setSession(nextSession);
     return nextSession;
   };
@@ -91,19 +102,20 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
     setSession(null);
   };
 
-  const value = useMemo(
-    () => ({
-      session,
-      isReady,
-      login,
-      register,
-      logout,
-      setSession
-    }),
-    [isReady, session]
+  return (
+    <AuthContext.Provider
+      value={{
+        session,
+        isReady,
+        login,
+        enterDemo,
+        logout,
+        setSession
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
   );
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = () => {
@@ -115,4 +127,3 @@ export const useAuth = () => {
 
   return context;
 };
-

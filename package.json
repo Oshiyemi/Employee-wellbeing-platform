@@ -2,14 +2,16 @@
   "name": "intelligent-employee-wellbeing-management-system",
   "private": true,
   "version": "1.0.0",
-  "workspaces": [
-    "backend",
-    "frontend"
-  ],
+  "packageManager": "pnpm@10.30.0",
   "scripts": {
-    "dev:backend": "npm --prefix backend run dev",
-    "dev:frontend": "npm --prefix frontend run dev",
-    "seed": "npm --prefix backend run seed",
-    "seed:regenerate": "npm --prefix backend run seed:regenerate"
+    "preinstall": "node scripts/enforce-pnpm.cjs",
+    "dev:backend": "pnpm --filter iewms-backend run dev",
+    "dev:frontend": "pnpm --filter iewms-frontend run dev",
+    "build": "pnpm --filter iewms-backend run build && pnpm --filter iewms-frontend run build",
+    "test:backend": "pnpm --filter iewms-backend run test",
+    "prisma:generate": "pnpm --filter iewms-backend run prisma:generate",
+    "prisma:migrate": "pnpm --filter iewms-backend run prisma:migrate",
+    "seed": "pnpm --filter iewms-backend run seed",
+    "seed:regenerate": "pnpm --filter iewms-backend run seed:regenerate"
   }
 }

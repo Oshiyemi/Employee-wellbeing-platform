@@ -12,7 +12,7 @@ export const ThemeToggle = () => {
   const toggleTheme = () => {
     const nextDark = !document.documentElement.classList.contains("dark");
     document.documentElement.classList.toggle("dark", nextDark);
-    window.localStorage.setItem("iewms-theme", nextDark ? "dark" : "light");
+    window.localStorage.setItem("thrive-hq-theme", nextDark ? "dark" : "light");
     setIsDark(nextDark);
   };
 

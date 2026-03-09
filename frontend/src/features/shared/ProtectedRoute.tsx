@@ -14,7 +14,7 @@ export const ProtectedRoute = ({ role }: ProtectedRouteProps) => {
       <div className="flex min-h-screen items-center justify-center">
         <div className="panel w-full max-w-md p-8 text-center">
           <div className="mx-auto mb-4 h-3 w-24 animate-pulse rounded-full bg-brand/25" />
-          <p className="text-sm text-muted">Loading workspace...</p>
+          <p className="text-sm text-muted">Loading Thrive HQ...</p>
         </div>
       </div>
     );
