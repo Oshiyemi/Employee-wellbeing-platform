@@ -166,7 +166,7 @@ Default development values:
 
 - `DATABASE_URL=file:./dev.db`
 - `JWT_SECRET=development-only-jwt-secret-change-me`
-- `FRONTEND_URL=http://localhost:5173`
+- `FRONTEND_URL=http://localhost:5173,http://localhost:5174`
 
 Optional overrides:
 
@@ -218,17 +218,17 @@ Backend URLs:
 
 Frontend URL:
 
-- `http://localhost:5173`
+- Use the origin printed by Vite, typically `http://localhost:5173` or `http://localhost:5174`
 
 ## Accessing the app
 
 Employee login:
 
-- `http://localhost:5173/login`
+- `<vite-origin>/login`
 
 Admin login:
 
-- `http://localhost:5173/admin-login`
+- `<vite-origin>/admin-login`
 
 Use the credentials written to `dev-login-credentials.txt`.
 

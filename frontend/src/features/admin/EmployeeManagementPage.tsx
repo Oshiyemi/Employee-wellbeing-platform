@@ -14,7 +14,7 @@ import { PaginationControls } from "../../components/ui/PaginationControls";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { api } from "../../lib/api";
 import { getRequestErrorMessage } from "../../lib/request-errors";
-import { formatDateTime, riskTone } from "../../lib/utils";
+import { cn, formatDateTime, riskTone } from "../../lib/utils";
 
 const createEmployeeSchema = z.object({
   fullName: z.string().min(2, "Full name is required"),
@@ -81,8 +81,17 @@ export const EmployeeManagementPage = () => {
     employeesQuery.data?.employees.find((employee) => employee.id === selectedEmployeeId) ?? null;
 
   useEffect(() => {
-    if (!selectedEmployee && employeesQuery.data?.employees[0] && !selectedEmployeeId) {
-      setSelectedEmployeeId(employeesQuery.data.employees[0].id);
+    const firstEmployee = employeesQuery.data?.employees[0] ?? null;
+
+    if (!firstEmployee) {
+      if (selectedEmployeeId) {
+        setSelectedEmployeeId(null);
+      }
+      return;
+    }
+
+    if (!selectedEmployee) {
+      setSelectedEmployeeId(firstEmployee.id);
     }
   }, [employeesQuery.data?.employees, selectedEmployee, selectedEmployeeId]);
 
@@ -277,8 +286,44 @@ export const EmployeeManagementPage = () => {
             }}
           />
 
-          <div className="max-w-full overflow-x-auto">
-            <table className="min-w-[44rem] w-full text-left text-sm">
+          <div className="space-y-3 md:hidden">
+            {employeesQuery.data.employees.map((employee) => (
+              <button
+                key={employee.id}
+                type="button"
+                className={cn(
+                  "w-full rounded-2xl border p-4 text-left transition",
+                  selectedEmployeeId === employee.id
+                    ? "border-brand/35 bg-brand/5"
+                    : "border-border/70 bg-panelAlt/60 hover:bg-panelAlt"
+                )}
+                onClick={() => setSelectedEmployeeId(employee.id)}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="break-words font-semibold">{employee.fullName}</p>
+                    <p className="break-all text-sm text-muted">{employee.email}</p>
+                  </div>
+                  <Badge className={riskTone(employee.latestBurnoutRisk)}>
+                    {employee.latestBurnoutRisk}
+                  </Badge>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
+                  <span>{employee.department ?? "No department"}</span>
+                  <span>{employee.status}</span>
+                </div>
+                <Link
+                  to={`/app/admin/employees/${employee.id}`}
+                  className="mt-3 inline-flex text-sm font-semibold text-brand"
+                >
+                  View profile
+                </Link>
+              </button>
+            ))}
+          </div>
+
+          <div className="hidden max-w-full overflow-x-auto md:block">
+            <table className="w-full min-w-[44rem] text-left text-sm">
               <thead>
                 <tr className="border-b border-border/70 text-muted">
                   <th className="pb-3 pr-4 font-medium">Employee</th>
@@ -292,7 +337,10 @@ export const EmployeeManagementPage = () => {
                 {employeesQuery.data.employees.map((employee) => (
                   <tr
                     key={employee.id}
-                    className="border-b border-border/50 transition hover:bg-panelAlt/60"
+                    className={cn(
+                      "border-b border-border/50 transition hover:bg-panelAlt/60",
+                      selectedEmployeeId === employee.id && "bg-brand/5"
+                    )}
                   >
                     <td className="py-4 pr-4">
                       <button

@@ -17,7 +17,7 @@ if (resolvedEnvironment !== "production") {
 
   process.env.DATABASE_URL ||= "file:./dev.db";
   process.env.JWT_SECRET ||= "development-only-jwt-secret-change-me";
-  process.env.FRONTEND_URL ||= "http://localhost:5173";
+  process.env.FRONTEND_URL ||= "http://localhost:5173,http://localhost:5174";
 }
 
 const envSchema = z.object({
@@ -26,7 +26,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   JWT_SECRET: z.string().min(16, "JWT_SECRET must be at least 16 characters"),
   JWT_EXPIRES_IN: z.string().default("7d"),
-  FRONTEND_URL: z.string().default("http://localhost:5173"),
+  FRONTEND_URL: z.string().default("http://localhost:5173,http://localhost:5174"),
   DEV_SEED_TOKEN: z.string().optional(),
   PYTHON_BIN: z.string().default("python"),
   DEEPFACE_SAMPLE_FPS: z.coerce.number().int().min(1).default(1),

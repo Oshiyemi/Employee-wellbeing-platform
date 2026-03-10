@@ -22,8 +22,6 @@ type LoginPageProps = {
   intendedRole?: "admin" | "employee";
 };
 
-const showDevCredentialsHint = import.meta.env.DEV;
-
 export const LoginPage = ({ intendedRole = "employee" }: LoginPageProps) => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -97,30 +95,35 @@ export const LoginPage = ({ intendedRole = "employee" }: LoginPageProps) => {
   };
 
   return (
-    <div className="min-h-screen overflow-x-hidden px-4 py-6 md:px-6">
-      <div className="mx-auto grid min-h-[calc(100vh-3rem)] max-w-7xl gap-6 lg:grid-cols-[1.05fr,0.95fr]">
-        <section className="panel relative overflow-hidden p-8 md:p-10">
+    <div className="min-h-screen overflow-x-hidden px-4 py-5 md:px-6 lg:py-6">
+      <div className="mx-auto grid min-h-[calc(100vh-2.5rem)] max-w-6xl gap-4 lg:grid-cols-[0.95fr,1.05fr]">
+        <section className="panel relative overflow-hidden p-7 md:p-8 lg:p-9">
           <div className="absolute inset-0 bg-hero-mesh opacity-90" />
           <div className="relative z-10 flex h-full flex-col justify-between gap-8">
-            <div>
-              <Link to="/" className="inline-flex items-center gap-2 text-sm font-semibold text-brand">
+            <div className="min-w-0">
+              <Link
+                to="/"
+                className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-panel/90 px-4 py-2 text-sm font-semibold text-brand shadow-sm transition hover:border-brand/35 hover:bg-panel"
+              >
                 <ArrowLeft className="h-4 w-4" />
                 Back to Thrive HQ
               </Link>
-              <div className="mt-8 inline-flex items-center gap-2 rounded-full bg-brand/10 px-4 py-2 text-sm font-semibold text-brand">
-                <Sparkles className="h-4 w-4" />
-                {isAdminLogin ? "Admin workspace access" : "Employee workspace access"}
-              </div>
-              <h1 className="mt-8 max-w-2xl text-4xl leading-tight md:text-5xl">
+
+              <div className="mt-8">
+                <p className="text-sm font-semibold uppercase tracking-[0.28em] text-brand">
+                  {isAdminLogin ? "Admin sign in" : "Employee sign in"}
+                </p>
+                <h1 className="mt-4 max-w-2xl text-4xl leading-tight md:text-5xl">
                 {isAdminLogin
                   ? "Monitor company wellbeing trends, manage employees, and respond faster."
                   : "Stay connected to your own wellbeing trends, check-ins, and next steps."}
-              </h1>
-              <p className="mt-5 max-w-xl text-base leading-8 text-muted md:text-lg">
-                {isAdminLogin
-                  ? "Admins represent HR or people operations for a single company. Use assigned credentials to manage employees and review analytics."
-                  : "Employees sign in with credentials assigned by their admin. There is no public self-registration in Thrive HQ."}
-              </p>
+                </h1>
+                <p className="mt-5 max-w-xl text-base leading-8 text-muted md:text-lg">
+                  {isAdminLogin
+                    ? "Admins represent HR or people operations for a single company. Use assigned credentials to manage employees and review analytics."
+                    : "Employees use credentials assigned by their admin. Thrive HQ keeps access role-specific and workspace focused."}
+                </p>
+              </div>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
@@ -135,7 +138,7 @@ export const LoginPage = ({ intendedRole = "employee" }: LoginPageProps) => {
               </div>
               <div className="panel-soft p-5">
                 <p className="text-sm font-semibold uppercase tracking-[0.24em] text-brand">
-                  Demo access
+                  Guided demo
                 </p>
                 <p className="mt-3 text-sm leading-7 text-muted">
                   Guest admin and employee demos stay active for 7 days. Demo data persists during that
@@ -210,13 +213,13 @@ export const LoginPage = ({ intendedRole = "employee" }: LoginPageProps) => {
             </Button>
           </motion.form>
 
-          <div className="mt-6 rounded-3xl border border-border/70 bg-panelAlt/80 p-5">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-sm font-semibold uppercase tracking-[0.24em] text-brand">
-                  Demo workspace
-                </p>
-                <h3 className="mt-2 text-xl">Explore Thrive HQ without creating accounts</h3>
+            <div className="mt-6 rounded-3xl border border-border/70 bg-panelAlt/80 p-5">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold uppercase tracking-[0.24em] text-brand">
+                    Demo workspace
+                  </p>
+                  <h3 className="mt-2 text-xl">Explore Thrive HQ without creating accounts</h3>
               </div>
               <Building2 className="h-5 w-5 text-brand" />
             </div>
@@ -224,9 +227,15 @@ export const LoginPage = ({ intendedRole = "employee" }: LoginPageProps) => {
               Device fingerprinting, browser tokens, and IP association prevent repeated guest trial
               resets during the 7-day demo period.
             </p>
+            {session?.demo?.expiresAt ? (
+              <p className="mt-3 text-sm text-muted">
+                Current demo access expires on {formatDate(session.demo.expiresAt)}.
+              </p>
+            ) : null}
             <div className="mt-5 flex flex-wrap gap-3">
               <Button
                 variant="secondary"
+                className="sm:flex-1"
                 onClick={() => void submitDemo("admin")}
                 disabled={demoLoading !== null}
               >
@@ -234,6 +243,7 @@ export const LoginPage = ({ intendedRole = "employee" }: LoginPageProps) => {
               </Button>
               <Button
                 variant="secondary"
+                className="sm:flex-1"
                 onClick={() => void submitDemo("employee")}
                 disabled={demoLoading !== null}
               >
@@ -241,22 +251,6 @@ export const LoginPage = ({ intendedRole = "employee" }: LoginPageProps) => {
               </Button>
             </div>
           </div>
-
-          {showDevCredentialsHint ? (
-            <div className="mt-6 rounded-3xl border border-brand/15 bg-brand/5 p-4">
-              <p className="text-sm font-semibold text-text">Development mode</p>
-              <p className="mt-1 text-sm leading-7 text-muted">
-                Local credentials are written to <code>dev-login-credentials.txt</code> after running
-                the seed flow. The file includes frontend and backend URLs, admin and employee login
-                routes, and the currently generated accounts.
-              </p>
-              {session?.demo?.expiresAt ? (
-                <p className="mt-2 text-sm text-muted">
-                  Active demo expires on {formatDate(session.demo.expiresAt)}.
-                </p>
-              ) : null}
-            </div>
-          ) : null}
         </section>
       </div>
     </div>

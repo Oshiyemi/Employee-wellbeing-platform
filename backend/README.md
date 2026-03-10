@@ -28,7 +28,7 @@ Development defaults:
 - `ENV=development`
 - `DATABASE_URL=file:./dev.db`
 - `JWT_SECRET=development-only-jwt-secret-change-me`
-- `FRONTEND_URL=http://localhost:5173`
+- `FRONTEND_URL=http://localhost:5173,http://localhost:5174`
 
 Optional overrides:
 

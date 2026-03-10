@@ -335,7 +335,15 @@ const writeDevCredentialsFile = (results: SeedAccountResult[]) => {
     return;
   }
 
-  const frontendUrl = stripTrailingSlash(env.FRONTEND_URL);
+  const frontendOrigins = env.FRONTEND_URL.split(",")
+    .map((value) => stripTrailingSlash(value.trim()))
+    .filter(Boolean);
+  const frontendUrl = frontendOrigins[0];
+
+  if (!frontendUrl) {
+    return;
+  }
+
   const backendUrl = `http://localhost:${env.PORT}`;
   const employeeLoginPageUrl = `${frontendUrl}/login`;
   const adminLoginPageUrl = `${frontendUrl}/admin-login`;
@@ -349,6 +357,7 @@ const writeDevCredentialsFile = (results: SeedAccountResult[]) => {
     "",
     "APP URLS",
     `Frontend: ${frontendUrl}`,
+    frontendOrigins.length > 1 ? `Alternate Frontend Origins: ${frontendOrigins.slice(1).join(", ")}` : null,
     `Backend: ${backendUrl}`,
     `Employee Login Page: ${employeeLoginPageUrl}`,
     `Admin Login Page: ${adminLoginPageUrl}`,
@@ -379,9 +388,12 @@ const writeDevCredentialsFile = (results: SeedAccountResult[]) => {
     "",
     "IMPORTANT",
     "This file is for local development only.",
+    "If Vite starts on another localhost port, use that current origin with the same login routes.",
     "Do not commit this file to Git.",
     "========================================"
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   fs.writeFileSync(DEV_LOGIN_CREDENTIALS_FILE_PATH, contents, "utf8");
 };

@@ -11,7 +11,7 @@ import {
   UsersRound,
   X
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { api } from "../../lib/api";
 import { cn, formatDate, formatRelativeDays, notificationTone } from "../../lib/utils";
@@ -32,6 +32,7 @@ export const AppShell = () => {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const notificationsRef = useRef<HTMLDivElement | null>(null);
   const notificationsQuery = useQuery({
     queryKey: ["notifications"],
     queryFn: api.notifications,
@@ -101,6 +102,24 @@ export const AppShell = () => {
     setMobileOpen(false);
     setNotificationsOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!notificationsOpen) {
+      return;
+    }
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (!notificationsRef.current?.contains(event.target as Node)) {
+        setNotificationsOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+    };
+  }, [notificationsOpen]);
 
   if (!session) {
     return null;
@@ -203,12 +222,14 @@ export const AppShell = () => {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
+              onClick={() => setMobileOpen(false)}
             >
               <motion.div
                 className="absolute left-4 top-4 h-[calc(100%-2rem)] w-[min(88vw,320px)]"
                 initial={{ x: -28, opacity: 0 }}
                 animate={{ x: 0, opacity: 1 }}
                 exit={{ x: -28, opacity: 0 }}
+                onClick={(event) => event.stopPropagation()}
               >
                 {sidebar}
               </motion.div>
@@ -240,7 +261,7 @@ export const AppShell = () => {
                 </p>
               </div>
 
-              <div className="relative">
+              <div ref={notificationsRef} className="relative">
                 <Button
                   variant="secondary"
                   className="relative px-3"
@@ -261,7 +282,7 @@ export const AppShell = () => {
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: 10 }}
-                      className="absolute right-0 top-[calc(100%+0.75rem)] z-30 w-[min(92vw,360px)] rounded-3xl border border-border/70 bg-panel p-4 shadow-panel"
+                      className="absolute right-0 top-[calc(100%+0.75rem)] z-30 w-[min(92vw,360px)] overflow-hidden rounded-3xl border border-border/70 bg-panel p-4 shadow-panel"
                     >
                       <div className="flex items-center justify-between gap-3">
                         <div className="min-w-0">
@@ -275,7 +296,7 @@ export const AppShell = () => {
                         <Bell className="h-4 w-4 text-brand" />
                       </div>
 
-                      <div className="mt-4 space-y-3">
+                      <div className="mt-4 max-h-[min(54vh,26rem)] space-y-3 overflow-y-auto pr-1">
                         {notificationsQuery.isLoading ? (
                           <div className="rounded-2xl bg-panelAlt px-4 py-5 text-sm text-muted">
                             Loading alerts...

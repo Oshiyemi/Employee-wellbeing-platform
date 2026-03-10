@@ -47,8 +47,13 @@
     min-height: 100%;
   }
 
+  #root {
+    isolation: isolate;
+  }
+
   body {
     @apply min-h-screen overflow-x-hidden bg-bg font-body text-text antialiased;
+    scrollbar-gutter: stable;
     background-image:
       radial-gradient(circle at 10% 20%, rgba(13, 148, 136, 0.12), transparent 26%),
       radial-gradient(circle at 90% 0%, rgba(245, 158, 11, 0.1), transparent 24%),
@@ -71,7 +76,15 @@
 
   button,
   input,
-  textarea {
+  select,
+  textarea,
+  a {
+    @apply min-w-0;
+  }
+
+  input,
+  textarea,
+  select {
     @apply focus:outline-none;
   }
 
@@ -97,5 +110,19 @@
 
   .hairline {
     @apply min-w-0 border border-border/70;
+  }
+
+  .text-preview-2 {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .text-preview-3 {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
   }
 }
