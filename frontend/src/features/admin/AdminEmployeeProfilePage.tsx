@@ -50,12 +50,12 @@ export const AdminEmployeeProfilePage = () => {
 
       <Card className="space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <p className="text-sm font-semibold uppercase tracking-[0.28em] text-brand">
               Employee profile
             </p>
             <h1 className="mt-3 text-4xl">{employee.fullName}</h1>
-            <p className="mt-2 text-sm text-muted">{employee.email}</p>
+            <p className="mt-2 break-all text-sm text-muted">{employee.email}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Badge>{employee.status}</Badge>
@@ -130,7 +130,7 @@ export const AdminEmployeeProfilePage = () => {
                       <MessageSquareText className="h-4 w-4" />
                       Notes
                     </p>
-                    <p className="mt-2 text-sm leading-7 text-muted">{entry.notes}</p>
+                    <p className="mt-2 break-words text-sm leading-7 text-muted">{entry.notes}</p>
                   </div>
                 ) : null}
               </div>

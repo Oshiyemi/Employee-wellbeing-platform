@@ -92,7 +92,7 @@ export const HistoryPage = () => {
                     <MessageSquareText className="h-4 w-4" />
                     Notes
                   </p>
-                  <p className="mt-2 text-sm leading-7 text-muted">{entry.notes}</p>
+                  <p className="mt-2 break-words text-sm leading-7 text-muted">{entry.notes}</p>
                 </div>
               ) : null}
             </div>

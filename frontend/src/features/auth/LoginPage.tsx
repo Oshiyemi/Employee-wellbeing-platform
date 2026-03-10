@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
+import { getRequestErrorMessage } from "../../lib/request-errors";
 import { formatDate } from "../../lib/utils";
 import { useAuth } from "./auth-context";
 
@@ -68,7 +69,12 @@ export const LoginPage = ({ intendedRole = "employee" }: LoginPageProps) => {
       toast.success("Signed in successfully");
       goToWorkspace(nextSession.user.role);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to sign in");
+      toast.error(
+        getRequestErrorMessage(error, {
+          action: "Sign in",
+          fallback: "Unable to sign in."
+        })
+      );
     }
   });
 
@@ -79,14 +85,19 @@ export const LoginPage = ({ intendedRole = "employee" }: LoginPageProps) => {
       toast.success(`${role === "admin" ? "Guest Admin" : "Guest Employee"} demo ready`);
       goToWorkspace(nextSession.user.role);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to start the demo");
+      toast.error(
+        getRequestErrorMessage(error, {
+          action: "Demo access",
+          fallback: "Unable to start demo session."
+        })
+      );
     } finally {
       setDemoLoading(null);
     }
   };
 
   return (
-    <div className="min-h-screen px-4 py-6 md:px-6">
+    <div className="min-h-screen overflow-x-hidden px-4 py-6 md:px-6">
       <div className="mx-auto grid min-h-[calc(100vh-3rem)] max-w-7xl gap-6 lg:grid-cols-[1.05fr,0.95fr]">
         <section className="panel relative overflow-hidden p-8 md:p-10">
           <div className="absolute inset-0 bg-hero-mesh opacity-90" />
@@ -143,8 +154,9 @@ export const LoginPage = ({ intendedRole = "employee" }: LoginPageProps) => {
               </p>
               <h2 className="mt-2 text-2xl">You are already signed in</h2>
               <p className="mt-3 text-sm leading-7 text-muted">
-                Signed in as <span className="font-semibold text-text">{session.user.email}</span>{" "}
-                for <span className="font-semibold text-text">{session.user.company.name}</span>.
+                Signed in as{" "}
+                <span className="font-semibold text-text break-all">{session.user.email}</span> for{" "}
+                <span className="font-semibold text-text">{session.user.company.name}</span>.
                 Continuing below with different credentials or a demo workspace will replace the current
                 session.
               </p>

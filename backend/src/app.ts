@@ -20,9 +20,52 @@ ensureDirectory(uploadDirectory);
 
 export const app = express();
 
+const configuredOrigins = env.FRONTEND_URL.split(",")
+  .map((value) => value.trim())
+  .filter(Boolean);
+
+const isPrivateIpv4Hostname = (hostname: string) =>
+  /^10\./.test(hostname) ||
+  /^192\.168\./.test(hostname) ||
+  /^172\.(1[6-9]|2\d|3[0-1])\./.test(hostname);
+
+const isAllowedLocalOrigin = (origin: string) => {
+  try {
+    const { hostname, protocol } = new URL(origin);
+
+    if (!["http:", "https:"].includes(protocol)) {
+      return false;
+    }
+
+    return (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "::1" ||
+      hostname === "[::1]" ||
+      isPrivateIpv4Hostname(hostname)
+    );
+  } catch {
+    return false;
+  }
+};
+
+const isAllowedOrigin = (origin?: string) => {
+  if (!origin) {
+    return true;
+  }
+
+  if (configuredOrigins.includes(origin)) {
+    return true;
+  }
+
+  return env.ENV !== "production" && isAllowedLocalOrigin(origin);
+};
+
 app.use(
   cors({
-    origin: env.FRONTEND_URL,
+    origin: (origin, callback) => {
+      callback(null, isAllowedOrigin(origin));
+    },
     credentials: false
   })
 );

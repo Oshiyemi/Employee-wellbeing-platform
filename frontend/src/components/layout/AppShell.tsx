@@ -107,9 +107,9 @@ export const AppShell = () => {
   }
 
   const sidebar = (
-    <aside className="panel-soft flex h-full flex-col gap-6 p-5">
-      <div className="flex items-center justify-between">
-        <Link to="/" className="flex items-center gap-3">
+    <aside className="panel-soft flex h-full min-w-0 flex-col gap-6 p-5">
+      <div className="flex items-center justify-between gap-3">
+        <Link to="/" className="flex min-w-0 items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand text-white">
             {session.user.role === "admin" ? (
               <ShieldCheck className="h-6 w-6" />
@@ -117,11 +117,11 @@ export const AppShell = () => {
               <Sparkles className="h-6 w-6" />
             )}
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-brand">
               Thrive HQ
             </p>
-            <p className="text-sm text-muted">Wellbeing Intelligence Platform</p>
+            <p className="truncate text-sm text-muted">Wellbeing Intelligence Platform</p>
           </div>
         </Link>
 
@@ -134,10 +134,10 @@ export const AppShell = () => {
         </button>
       </div>
 
-      <div className="rounded-3xl bg-brand/10 p-4">
-        <p className="text-sm font-semibold text-text">{session.user.company.name}</p>
-        <p className="mt-1 text-sm text-muted">{session.user.fullName}</p>
-        <p className="mt-1 text-sm text-muted">{session.user.email}</p>
+      <div className="min-w-0 rounded-3xl bg-brand/10 p-4">
+        <p className="break-words text-sm font-semibold text-text">{session.user.company.name}</p>
+        <p className="mt-1 break-words text-sm text-muted">{session.user.fullName}</p>
+        <p className="mt-1 break-all text-sm text-muted">{session.user.email}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <span className="inline-flex rounded-full bg-brand/15 px-3 py-1 text-xs font-semibold capitalize text-brand">
             {session.user.role}
@@ -167,15 +167,15 @@ export const AppShell = () => {
               onClick={() => setMobileOpen(false)}
               className={({ isActive }) =>
                 cn(
-                  "flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium transition",
+                  "flex min-w-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium transition",
                   isActive
                     ? "bg-brand text-white shadow-lg shadow-brand/25"
                     : "text-muted hover:bg-panel hover:text-text"
                 )
               }
             >
-              <Icon className="h-4 w-4" />
-              {item.label}
+              <Icon className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 break-words">{item.label}</span>
             </NavLink>
           );
         })}
@@ -192,7 +192,7 @@ export const AppShell = () => {
   );
 
   return (
-    <div className="min-h-screen px-4 py-4 md:px-6">
+    <div className="min-h-screen overflow-x-hidden px-4 py-4 md:px-6">
       <div className="mx-auto grid min-h-[calc(100vh-2rem)] max-w-7xl gap-4 lg:grid-cols-[292px,1fr]">
         <div className="hidden lg:block">{sidebar}</div>
 
@@ -216,24 +216,24 @@ export const AppShell = () => {
           ) : null}
         </AnimatePresence>
 
-        <main className="panel min-h-[calc(100vh-2rem)] overflow-hidden p-0">
+        <main className="panel min-h-[calc(100vh-2rem)] min-w-0 overflow-hidden p-0">
           <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 px-5 py-4 md:px-8">
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <Button variant="ghost" className="px-3 lg:hidden" onClick={() => setMobileOpen(true)}>
                 <Menu className="h-4 w-4" />
               </Button>
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-semibold uppercase tracking-[0.28em] text-brand">
                   Thrive HQ
                 </p>
-                <h1 className="mt-2 text-3xl">{pageTitle}</h1>
+                <h1 className="mt-2 break-words text-3xl">{pageTitle}</h1>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <div className="hidden rounded-2xl bg-panelAlt px-4 py-3 text-right md:block">
-                <p className="text-sm font-semibold text-text">{session.user.company.name}</p>
-                <p className="text-xs text-muted">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="hidden min-w-0 rounded-2xl bg-panelAlt px-4 py-3 text-right md:block">
+                <p className="break-words text-sm font-semibold text-text">{session.user.company.name}</p>
+                <p className="break-words text-xs text-muted">
                   {session.user.isDemo
                     ? `Demo expires ${formatRelativeDays(session.user.demoExpiresAt)}`
                     : "Private company workspace"}
@@ -264,7 +264,7 @@ export const AppShell = () => {
                       className="absolute right-0 top-[calc(100%+0.75rem)] z-30 w-[min(92vw,360px)] rounded-3xl border border-border/70 bg-panel p-4 shadow-panel"
                     >
                       <div className="flex items-center justify-between gap-3">
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-sm font-semibold uppercase tracking-[0.24em] text-brand">
                             Notifications
                           </p>
@@ -287,7 +287,7 @@ export const AppShell = () => {
                               className="rounded-2xl border border-border/70 bg-panelAlt/70 p-4"
                             >
                               <div className="flex items-start justify-between gap-3">
-                                <div>
+                                <div className="min-w-0">
                                   <span
                                     className={cn(
                                       "inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em]",
@@ -296,7 +296,7 @@ export const AppShell = () => {
                                   >
                                     {notification.type.replace(/_/g, " ")}
                                   </span>
-                                  <p className="mt-3 text-sm leading-6 text-text">
+                                  <p className="mt-3 break-words text-sm leading-6 text-text">
                                     {notification.message}
                                   </p>
                                   <p className="mt-2 text-xs text-muted">

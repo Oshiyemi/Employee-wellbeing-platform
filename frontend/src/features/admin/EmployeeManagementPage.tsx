@@ -13,6 +13,7 @@ import { Input } from "../../components/ui/Input";
 import { PaginationControls } from "../../components/ui/PaginationControls";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { api } from "../../lib/api";
+import { getRequestErrorMessage } from "../../lib/request-errors";
 import { formatDateTime, riskTone } from "../../lib/utils";
 
 const createEmployeeSchema = z.object({
@@ -114,7 +115,12 @@ export const EmployeeManagementPage = () => {
       setPage(1);
     },
     onError: (error) => {
-      toast.error(error instanceof Error ? error.message : "Unable to create employee");
+      toast.error(
+        getRequestErrorMessage(error, {
+          action: "Employee creation",
+          fallback: "Unable to create employee."
+        })
+      );
     }
   });
 
@@ -131,7 +137,12 @@ export const EmployeeManagementPage = () => {
       toast.success("Employee updated");
     },
     onError: (error) => {
-      toast.error(error instanceof Error ? error.message : "Unable to update employee");
+      toast.error(
+        getRequestErrorMessage(error, {
+          action: "Employee update",
+          fallback: "Unable to update employee."
+        })
+      );
     }
   });
 
@@ -149,7 +160,12 @@ export const EmployeeManagementPage = () => {
       toast.success("Password reset");
     },
     onError: (error) => {
-      toast.error(error instanceof Error ? error.message : "Unable to reset password");
+      toast.error(
+        getRequestErrorMessage(error, {
+          action: "Password reset",
+          fallback: "Unable to reset password."
+        })
+      );
     }
   });
 
@@ -166,7 +182,12 @@ export const EmployeeManagementPage = () => {
       toast.success("Employee deactivated");
     },
     onError: (error) => {
-      toast.error(error instanceof Error ? error.message : "Unable to deactivate employee");
+      toast.error(
+        getRequestErrorMessage(error, {
+          action: "Employee deactivation",
+          fallback: "Unable to deactivate employee."
+        })
+      );
     }
   });
 
@@ -256,8 +277,8 @@ export const EmployeeManagementPage = () => {
             }}
           />
 
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
+          <div className="max-w-full overflow-x-auto">
+            <table className="min-w-[44rem] w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-border/70 text-muted">
                   <th className="pb-3 pr-4 font-medium">Employee</th>
@@ -276,14 +297,16 @@ export const EmployeeManagementPage = () => {
                     <td className="py-4 pr-4">
                       <button
                         type="button"
-                        className="text-left"
+                        className="min-w-0 text-left"
                         onClick={() => setSelectedEmployeeId(employee.id)}
                       >
-                        <p className="font-semibold">{employee.fullName}</p>
-                        <p className="text-muted">{employee.email}</p>
+                        <p className="break-words font-semibold">{employee.fullName}</p>
+                        <p className="break-all text-muted">{employee.email}</p>
                       </button>
                     </td>
-                    <td className="py-4 pr-4 text-muted">{employee.department ?? "No department"}</td>
+                    <td className="py-4 pr-4 text-muted">
+                      <span className="break-words">{employee.department ?? "No department"}</span>
+                    </td>
                     <td className="py-4 pr-4">
                       <Badge>{employee.status}</Badge>
                     </td>
@@ -335,8 +358,8 @@ export const EmployeeManagementPage = () => {
           <div className="grid gap-5 xl:grid-cols-[0.9fr,0.55fr,0.55fr]">
             <div className="space-y-4 rounded-3xl border border-border/70 bg-panelAlt/70 p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="font-semibold">{selectedEmployee.email}</p>
+                <div className="min-w-0">
+                  <p className="break-all font-semibold">{selectedEmployee.email}</p>
                   <p className="text-sm text-muted">
                     Latest check-in {formatDateTime(selectedEmployee.latestCheckInAt)}
                   </p>

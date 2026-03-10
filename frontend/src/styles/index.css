@@ -41,8 +41,14 @@
     @apply scroll-smooth;
   }
 
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
   body {
-    @apply min-h-screen bg-bg font-body text-text antialiased;
+    @apply min-h-screen overflow-x-hidden bg-bg font-body text-text antialiased;
     background-image:
       radial-gradient(circle at 10% 20%, rgba(13, 148, 136, 0.12), transparent 26%),
       radial-gradient(circle at 90% 0%, rgba(245, 158, 11, 0.1), transparent 24%),
@@ -68,19 +74,28 @@
   textarea {
     @apply focus:outline-none;
   }
+
+  p,
+  h1,
+  h2,
+  h3,
+  h4,
+  td,
+  th {
+    overflow-wrap: anywhere;
+  }
 }
 
 @layer components {
   .panel {
-    @apply rounded-3xl border border-border/70 bg-panel/85 shadow-panel backdrop-blur-sm;
+    @apply min-w-0 rounded-3xl border border-border/70 bg-panel/85 shadow-panel backdrop-blur-sm;
   }
 
   .panel-soft {
-    @apply rounded-3xl border border-border/60 bg-panelAlt/85;
+    @apply min-w-0 rounded-3xl border border-border/60 bg-panelAlt/85;
   }
 
   .hairline {
-    @apply border border-border/70;
+    @apply min-w-0 border border-border/70;
   }
 }
-

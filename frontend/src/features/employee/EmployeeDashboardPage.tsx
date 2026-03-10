@@ -72,7 +72,7 @@ export const EmployeeDashboardPage = () => {
       <Card className="relative overflow-hidden bg-gradient-to-br from-brand/12 via-panel to-accent/10">
         <div className="absolute inset-y-0 right-0 hidden w-1/3 bg-[radial-gradient(circle_at_center,rgba(13,148,136,0.16),transparent_60%)] lg:block" />
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div>
+          <div className="min-w-0">
             <p className="text-sm font-semibold uppercase tracking-[0.28em] text-brand">
               Personal workspace
             </p>

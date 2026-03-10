@@ -6,6 +6,5 @@ type CardProps = PropsWithChildren<{
 }>;
 
 export const Card = ({ children, className }: CardProps) => (
-  <div className={cn("panel p-6", className)}>{children}</div>
+  <div className={cn("panel min-w-0 p-5 sm:p-6", className)}>{children}</div>
 );
-

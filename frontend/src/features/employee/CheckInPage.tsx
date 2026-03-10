@@ -11,6 +11,7 @@ import { Card } from "../../components/ui/Card";
 import { Input } from "../../components/ui/Input";
 import { Textarea } from "../../components/ui/Textarea";
 import { api } from "../../lib/api";
+import { getRequestErrorMessage } from "../../lib/request-errors";
 import { cn } from "../../lib/utils";
 
 const checkInSchema = z.object({
@@ -112,7 +113,12 @@ export const CheckInPage = () => {
       navigate("/app/employee/history");
     },
     onError: (error) => {
-      toast.error(error instanceof Error ? error.message : "Unable to submit check-in");
+      toast.error(
+        getRequestErrorMessage(error, {
+          action: "Check-in submission",
+          fallback: "Unable to submit check-in."
+        })
+      );
     }
   });
 
@@ -228,7 +234,7 @@ export const CheckInPage = () => {
 
           <div className="rounded-3xl border border-dashed border-border/70 bg-panelAlt/70 p-5">
             <div className="flex items-start justify-between gap-4">
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-semibold uppercase tracking-[0.24em] text-brand">
                   Optional experimental signal
                 </p>
@@ -252,9 +258,11 @@ export const CheckInPage = () => {
             </label>
 
             {fileKind && FileIcon ? (
-              <div className="mt-4 flex items-center gap-3 rounded-2xl bg-brand/10 px-4 py-3 text-sm text-brand">
-                <FileIcon className="h-4 w-4" />
-                {fileKind.label}: {file?.name}
+              <div className="mt-4 flex min-w-0 items-center gap-3 rounded-2xl bg-brand/10 px-4 py-3 text-sm text-brand">
+                <FileIcon className="h-4 w-4 shrink-0" />
+                <span className="min-w-0 break-all">
+                  {fileKind.label}: {file?.name}
+                </span>
               </div>
             ) : null}
           </div>

@@ -3,7 +3,7 @@ import {
   Activity,
   ArrowRight,
   Building2,
-  Clock3,
+  LoaderCircle,
   ShieldCheck,
   Sparkles,
   UsersRound
@@ -12,40 +12,95 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "../../components/ui/Button";
+import { getRequestErrorMessage } from "../../lib/request-errors";
 import { useAuth } from "../auth/auth-context";
 
-const previewMetrics = [
-  { label: "Companies isolated", value: "100%" },
-  { label: "Check-ins tracked", value: "Realtime" },
-  { label: "High-risk alerts", value: "Async" }
+const platformSignals = [
+  { label: "Structured check-ins", value: "Daily" },
+  { label: "Company isolation", value: "Multi-tenant" },
+  { label: "Support alerts", value: "Async" }
 ];
 
-const features = [
-  {
-    icon: Activity,
-    title: "Structured wellbeing check-ins",
-    description:
-      "Capture stress, mood, workload, sleep, balance, and support needs in a format teams can act on."
-  },
-  {
-    icon: Building2,
-    title: "Company-level analytics",
-    description:
-      "Surface trends, burnout risk distribution, recent check-ins, and workforce patterns without cross-company leakage."
-  },
+const workspaceHighlights = [
   {
     icon: ShieldCheck,
-    title: "Admin governance",
-    description:
-      "Provision employees, reset passwords, deactivate access, review history, and keep a traceable audit trail."
+    title: "Admin oversight",
+    description: "Review workforce trends, employee history, and alerts in one company workspace."
   },
   {
-    icon: Clock3,
-    title: "Non-blocking background jobs",
-    description:
-      "Keep the API responsive while analytics aggregation, notifications, and optional experimental signals run asynchronously."
+    icon: UsersRound,
+    title: "Employee clarity",
+    description: "Submit short check-ins, track personal trends, and get practical next-step guidance."
+  },
+  {
+    icon: Activity,
+    title: "Lightweight by design",
+    description: "Structured signals drive the product. Experimental emotion analysis stays optional."
   }
 ];
+
+type WorkspaceLinkProps = {
+  title: string;
+  description: string;
+  to: string;
+  icon: typeof ShieldCheck;
+};
+
+const WorkspaceLink = ({ title, description, to, icon: Icon }: WorkspaceLinkProps) => (
+  <Link
+    to={to}
+    className="group flex min-h-[9.5rem] min-w-0 flex-col justify-between rounded-3xl border border-border/70 bg-panelAlt/75 p-5 transition hover:border-brand/35 hover:bg-panel"
+  >
+    <div className="flex items-start justify-between gap-3">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand/10 text-brand">
+        <Icon className="h-5 w-5" />
+      </div>
+      <ArrowRight className="h-4 w-4 shrink-0 text-muted transition group-hover:text-brand" />
+    </div>
+    <div className="min-w-0">
+      <p className="text-base font-semibold text-text">{title}</p>
+      <p className="mt-2 text-sm leading-6 text-muted">{description}</p>
+    </div>
+  </Link>
+);
+
+type DemoButtonProps = {
+  title: string;
+  description: string;
+  role: "admin" | "employee";
+  icon: typeof Building2;
+  isLoading: boolean;
+  disabled: boolean;
+  onLaunch: (role: "admin" | "employee") => Promise<void>;
+};
+
+const DemoButton = ({
+  title,
+  description,
+  role,
+  icon: Icon,
+  isLoading,
+  disabled,
+  onLaunch
+}: DemoButtonProps) => (
+  <Button
+    variant="secondary"
+    className="min-h-[9.5rem] w-full items-start justify-between rounded-3xl border-border/70 bg-panelAlt/75 p-5 text-left hover:bg-panel"
+    disabled={disabled}
+    onClick={() => void onLaunch(role)}
+  >
+    <div className="flex w-full items-start justify-between gap-3">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand/10 text-brand">
+        {isLoading ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <Icon className="h-5 w-5" />}
+      </div>
+      <ArrowRight className="h-4 w-4 shrink-0 text-muted" />
+    </div>
+    <div className="min-w-0">
+      <p className="text-base font-semibold text-text">{title}</p>
+      <p className="mt-2 text-sm leading-6 text-muted">{description}</p>
+    </div>
+  </Button>
+);
 
 export const LandingPage = () => {
   const navigate = useNavigate();
@@ -56,208 +111,163 @@ export const LandingPage = () => {
     try {
       setLoadingRole(role);
       const session = await enterDemo(role);
-      toast.success(`Signed into the ${role} demo workspace`);
+      toast.success(`${role === "admin" ? "Admin" : "Employee"} demo ready`);
       navigate(session.user.role === "admin" ? "/app/admin" : "/app/employee", { replace: true });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to start the demo");
+      toast.error(
+        getRequestErrorMessage(error, {
+          action: "Demo access",
+          fallback: "Unable to start demo session."
+        })
+      );
     } finally {
       setLoadingRole(null);
     }
   };
 
   return (
-    <div className="min-h-screen px-4 py-4 md:px-6">
-      <div className="mx-auto flex min-h-[calc(100vh-2rem)] max-w-7xl flex-col gap-6">
-        <header className="panel-soft flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-          <Link to="/" className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand text-white">
+    <div className="min-h-screen overflow-x-hidden px-4 py-4 md:px-6 md:py-6">
+      <div className="mx-auto flex min-h-[calc(100vh-2rem)] max-w-6xl flex-col gap-4 lg:h-[calc(100vh-3rem)]">
+        <header className="panel-soft flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <Link to="/" className="flex min-w-0 items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand text-white">
               <Sparkles className="h-6 w-6" />
             </div>
-            <div>
-              <p className="text-lg font-semibold">Thrive HQ</p>
+            <div className="min-w-0">
+              <p className="text-lg font-semibold text-text">Thrive HQ</p>
               <p className="text-sm text-muted">Employee Wellbeing Intelligence Platform</p>
             </div>
           </Link>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <Link
-              to="/login"
-              className="inline-flex items-center justify-center rounded-2xl border border-border px-4 py-2.5 text-sm font-semibold text-text transition hover:bg-panelAlt"
-            >
-              Employee login
-            </Link>
-            <Link
-              to="/admin-login"
-              className="inline-flex items-center justify-center rounded-2xl border border-border px-4 py-2.5 text-sm font-semibold text-text transition hover:bg-panelAlt"
-            >
-              Admin login
-            </Link>
-            <Button onClick={() => void launchDemo("admin")} disabled={loadingRole !== null}>
-              {loadingRole === "admin" ? "Opening demo..." : "Try admin demo"}
-            </Button>
+          <div className="rounded-full border border-border/70 bg-panel/80 px-4 py-2 text-sm text-muted">
+            Structured check-ins, analytics, and proactive support
           </div>
         </header>
 
-        <main className="grid flex-1 gap-6 lg:grid-cols-[1.08fr,0.92fr]">
-          <section className="panel relative overflow-hidden p-8 md:p-10">
+        <main className="grid flex-1 gap-4 lg:min-h-0 lg:grid-cols-[1.02fr,0.98fr]">
+          <section className="panel relative overflow-hidden px-6 py-6 md:px-8 md:py-8 lg:flex lg:h-full lg:flex-col lg:justify-between">
             <div className="absolute inset-0 bg-hero-mesh opacity-90" />
-            <div className="relative z-10 flex h-full flex-col justify-between gap-10">
-              <div>
-                <motion.div
-                  initial={{ opacity: 0, y: 18 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="inline-flex items-center gap-2 rounded-full bg-brand/10 px-4 py-2 text-sm font-semibold text-brand"
-                >
-                  <Sparkles className="h-4 w-4" />
-                  Multi-tenant internal wellbeing intelligence
-                </motion.div>
-                <motion.h1
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.05 }}
-                  className="mt-8 max-w-3xl text-5xl leading-tight md:text-6xl"
-                >
-                  See workforce wellbeing clearly, act earlier, and keep support grounded in real
-                  trends.
-                </motion.h1>
-                <motion.p
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.1 }}
-                  className="mt-5 max-w-2xl text-base leading-8 text-muted md:text-lg"
-                >
-                  Thrive HQ helps HR and people teams track wellbeing over time with structured
-                  check-ins, company analytics, admin controls, alerts, and optional experimental
-                  emotion analysis that stays secondary to the core product.
-                </motion.p>
+            <div className="relative z-10 min-w-0">
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="inline-flex items-center gap-2 rounded-full bg-brand/10 px-4 py-2 text-sm font-semibold text-brand"
+              >
+                <Sparkles className="h-4 w-4" />
+                Internal wellbeing intelligence
+              </motion.div>
 
-                <div className="mt-8 flex flex-wrap items-center gap-3">
-                  <Button className="px-5 py-3" onClick={() => navigate("/admin-login")}>
-                    Sign in as admin
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    className="px-5 py-3"
-                    onClick={() => navigate("/login")}
-                  >
-                    Sign in as employee
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    className="px-5 py-3"
-                    onClick={() => void launchDemo("employee")}
-                    disabled={loadingRole !== null}
-                  >
-                    {loadingRole === "employee" ? "Opening demo..." : "Try employee demo"}
-                  </Button>
-                </div>
-              </div>
+              <motion.h1
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.05 }}
+                className="mt-6 max-w-3xl text-4xl leading-tight md:text-5xl lg:text-[3.35rem]"
+              >
+                Company wellbeing, without guesswork.
+              </motion.h1>
 
-              <div className="grid gap-4 md:grid-cols-3">
-                {previewMetrics.map((metric) => (
-                  <div key={metric.label} className="panel-soft p-5">
-                    <p className="text-sm text-muted">{metric.label}</p>
-                    <p className="mt-3 text-3xl font-semibold">{metric.value}</p>
+              <motion.p
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1 }}
+                className="mt-4 max-w-2xl text-sm leading-7 text-muted md:text-base"
+              >
+                Track stress, mood, workload, recovery, and burnout risk with structured check-ins,
+                company analytics, and support signals that stay clear and actionable.
+              </motion.p>
+
+              <div className="mt-6 grid gap-3 sm:grid-cols-3">
+                {platformSignals.map((signal) => (
+                  <div key={signal.label} className="rounded-2xl border border-border/70 bg-panel/75 p-4">
+                    <p className="text-xs uppercase tracking-[0.18em] text-muted">{signal.label}</p>
+                    <p className="mt-2 text-xl font-semibold text-text">{signal.value}</p>
                   </div>
                 ))}
               </div>
             </div>
+
+            <div className="relative z-10 mt-6 grid gap-3 md:grid-cols-3 lg:mt-8">
+              {workspaceHighlights.map((highlight) => {
+                const Icon = highlight.icon;
+
+                return (
+                  <div
+                    key={highlight.title}
+                    className="rounded-3xl border border-border/70 bg-panel/75 p-4"
+                  >
+                    <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-brand/10 text-brand">
+                      <Icon className="h-4 w-4" />
+                    </div>
+                    <p className="mt-4 text-sm font-semibold text-text">{highlight.title}</p>
+                    <p className="mt-2 text-sm leading-6 text-muted">{highlight.description}</p>
+                  </div>
+                );
+              })}
+            </div>
           </section>
 
-          <section className="grid gap-6">
-            <div className="panel p-7">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-semibold uppercase tracking-[0.28em] text-brand">
-                    Product overview
-                  </p>
-                  <h2 className="mt-3 text-3xl">Built for HR, people operations, and managers</h2>
-                </div>
-                <UsersRound className="h-8 w-8 text-brand" />
-              </div>
-
-              <div className="mt-6 space-y-4">
-                {features.map((feature, index) => {
-                  const Icon = feature.icon;
-
-                  return (
-                    <motion.div
-                      key={feature.title}
-                      initial={{ opacity: 0, y: 14 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.08 * index }}
-                      className="rounded-3xl border border-border/70 bg-panelAlt/85 p-5"
-                    >
-                      <div className="flex items-start gap-4">
-                        <div className="mt-1 flex h-11 w-11 items-center justify-center rounded-2xl bg-brand/10 text-brand">
-                          <Icon className="h-5 w-5" />
-                        </div>
-                        <div>
-                          <p className="text-lg font-semibold">{feature.title}</p>
-                          <p className="mt-2 text-sm leading-7 text-muted">{feature.description}</p>
-                        </div>
-                      </div>
-                    </motion.div>
-                  );
-                })}
-              </div>
+          <section className="panel flex min-h-0 flex-col justify-between p-6 md:p-7">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-[0.28em] text-brand">
+                Choose a workspace
+              </p>
+              <h2 className="mt-3 text-3xl">Sign in or launch a demo</h2>
+              <p className="mt-3 text-sm leading-7 text-muted">
+                Real accounts use assigned credentials. Demo workspaces stay active for 7 days and
+                redirect straight into a usable admin or employee experience.
+              </p>
             </div>
 
-            <div className="panel overflow-hidden p-0">
-              <div className="border-b border-border/70 px-7 py-5">
-                <p className="text-sm font-semibold uppercase tracking-[0.28em] text-brand">
-                  Dashboard preview
-                </p>
-                <h2 className="mt-3 text-2xl">A modern internal SaaS workspace</h2>
-              </div>
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              <WorkspaceLink
+                to="/admin-login"
+                title="Admin login"
+                description="HR and people operations workspace"
+                icon={ShieldCheck}
+              />
+              <WorkspaceLink
+                to="/login"
+                title="Employee login"
+                description="Personal check-ins, history, and recommendations"
+                icon={UsersRound}
+              />
+              <DemoButton
+                title="Admin demo"
+                description="Explore company analytics, alerts, and employee management"
+                role="admin"
+                icon={Building2}
+                isLoading={loadingRole === "admin"}
+                disabled={loadingRole !== null}
+                onLaunch={launchDemo}
+              />
+              <DemoButton
+                title="Employee demo"
+                description="Explore a personal dashboard with seeded check-in history"
+                role="employee"
+                icon={Sparkles}
+                isLoading={loadingRole === "employee"}
+                disabled={loadingRole !== null}
+                onLaunch={launchDemo}
+              />
+            </div>
 
-              <div className="grid gap-4 p-6 md:grid-cols-[1fr,0.84fr]">
-                <div className="rounded-3xl bg-slate-950 p-5 text-slate-50">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-semibold uppercase tracking-[0.24em] text-teal-200/80">
-                      Company trend
-                    </p>
-                    <ArrowRight className="h-4 w-4 text-teal-200/80" />
-                  </div>
-                  <div className="mt-6 grid h-44 grid-cols-7 items-end gap-3">
-                    {[38, 46, 42, 58, 64, 61, 72].map((value, index) => (
-                      <div key={index} className="flex h-full flex-col justify-end">
-                        <div
-                          className="rounded-t-2xl bg-gradient-to-t from-emerald-500 to-amber-300"
-                          style={{ height: `${value}%` }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                  <p className="mt-5 text-sm text-slate-300">
-                    Stress trend, wellbeing average, and recent check-in volume update without blocking
-                    the main API.
+            <div className="mt-6 rounded-3xl border border-border/70 bg-panelAlt/80 p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-text">What the demo includes</p>
+                  <p className="mt-2 text-sm leading-6 text-muted">
+                    Seeded company data, role-based routing, and the same analytics and wellbeing flows
+                    used in the main product.
                   </p>
                 </div>
-
-                <div className="space-y-4">
-                  <div className="rounded-3xl border border-border/70 bg-panelAlt/80 p-5">
-                    <p className="text-sm font-semibold text-text">Admin controls</p>
-                    <p className="mt-2 text-sm leading-7 text-muted">
-                      Create employees, assign departments, deactivate access, reset passwords, and
-                      inspect personal history under company isolation.
-                    </p>
-                  </div>
-                  <div className="rounded-3xl border border-border/70 bg-panelAlt/80 p-5">
-                    <p className="text-sm font-semibold text-text">Secure demos</p>
-                    <p className="mt-2 text-sm leading-7 text-muted">
-                      Guest admin and employee workspaces stay active for 7 days, then expire
-                      automatically with anti-abuse protections.
-                    </p>
-                  </div>
-                  <div className="rounded-3xl border border-border/70 bg-panelAlt/80 p-5">
-                    <p className="text-sm font-semibold text-text">Audit + notifications</p>
-                    <p className="mt-2 text-sm leading-7 text-muted">
-                      Record admin actions and generate alerts when burnout risk spikes or high stress
-                      repeats.
-                    </p>
-                  </div>
-                </div>
+                <span className="rounded-full bg-brand/10 px-3 py-1 text-xs font-semibold text-brand">
+                  7-day access
+                </span>
+              </div>
+              <div className="mt-4 grid gap-2 text-sm text-muted sm:grid-cols-3">
+                <p>Admin demo opens the company dashboard.</p>
+                <p>Employee demo opens the personal dashboard.</p>
+                <p>Demo sessions persist on the same device during the access window.</p>
               </div>
             </div>
           </section>

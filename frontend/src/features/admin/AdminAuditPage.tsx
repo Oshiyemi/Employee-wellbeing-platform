@@ -45,9 +45,9 @@ export const AdminAuditPage = () => {
           {logsQuery.data.logs.map((log) => (
             <div key={log.id} className="rounded-2xl border border-border/70 bg-panelAlt/70 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                   <p className="font-semibold">{toHeadlineCase(log.action)}</p>
-                  <p className="mt-1 text-sm text-muted">
+                  <p className="mt-1 break-words text-sm text-muted">
                     {log.actor ? `${log.actor.fullName} (${log.actor.email})` : "System action"}
                   </p>
                 </div>
@@ -55,7 +55,7 @@ export const AdminAuditPage = () => {
               </div>
               <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted">
                 <span>{log.entityType}</span>
-                <span>{log.entityId}</span>
+                <span className="break-all">{log.entityId}</span>
               </div>
             </div>
           ))}

@@ -88,8 +88,8 @@ export const AdminDashboardPage = () => {
     <div className="space-y-6">
       <Card className="relative overflow-hidden bg-gradient-to-br from-brand/12 via-panel to-accent/10">
         <div className="absolute inset-y-0 right-0 hidden w-1/3 bg-[radial-gradient(circle_at_center,rgba(245,158,11,0.16),transparent_60%)] lg:block" />
-        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div>
+        <div className="relative flex min-w-0 flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
             <p className="text-sm font-semibold uppercase tracking-[0.28em] text-brand">
               Company intelligence
             </p>
@@ -117,17 +117,33 @@ export const AdminDashboardPage = () => {
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard label="Employees" value={summary.totalEmployees} hint="Active employees in this company" />
-        <SummaryCard label="Check-ins" value={summary.totalCheckIns} hint="Recorded submissions across the company" />
-        <SummaryCard label="Average wellbeing" value={summary.averageWellbeingScore} hint="Latest per-employee average" />
-        <SummaryCard label="High risk employees" value={summary.highRiskEmployees} hint="Employees currently needing follow-up" />
+        <SummaryCard
+          label="Employees"
+          value={summary.totalEmployees}
+          hint="Active employees in this company"
+        />
+        <SummaryCard
+          label="Check-ins"
+          value={summary.totalCheckIns}
+          hint="Recorded submissions across the company"
+        />
+        <SummaryCard
+          label="Average wellbeing"
+          value={summary.averageWellbeingScore}
+          hint="Latest per-employee average"
+        />
+        <SummaryCard
+          label="High risk employees"
+          value={summary.highRiskEmployees}
+          hint="Employees currently needing follow-up"
+        />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[1.08fr,0.92fr]">
         <Card className="space-y-5">
-          <div className="flex items-center gap-3">
-            <ChartColumn className="h-5 w-5 text-brand" />
-            <div>
+          <div className="flex min-w-0 items-center gap-3">
+            <ChartColumn className="h-5 w-5 shrink-0 text-brand" />
+            <div className="min-w-0">
               <p className="text-sm font-semibold uppercase tracking-[0.28em] text-brand">
                 Stress trend
               </p>
@@ -137,7 +153,7 @@ export const AdminDashboardPage = () => {
 
           <div className="grid h-72 grid-cols-14 items-end gap-2">
             {charts.stressTrend.map((point) => (
-              <div key={point.date} className="flex h-full flex-col justify-end">
+              <div key={point.date} className="flex min-w-0 h-full flex-col justify-end">
                 <div
                   className="rounded-t-2xl bg-gradient-to-t from-brand to-accent"
                   style={{ height: `${Math.max(point.averageWellbeing, 8)}%` }}
@@ -153,7 +169,7 @@ export const AdminDashboardPage = () => {
                 <p className="text-sm text-muted">{formatShortDate(point.date)}</p>
                 <p className="mt-2 text-xl font-semibold">Stress {point.averageStress}</p>
                 <p className="mt-1 text-sm text-muted">
-                  Wellbeing {point.averageWellbeing} · {point.submissions} submissions
+                  Wellbeing {point.averageWellbeing} | {point.submissions} submissions
                 </p>
               </div>
             ))}
@@ -162,9 +178,9 @@ export const AdminDashboardPage = () => {
 
         <div className="space-y-4">
           <Card className="space-y-4">
-            <div className="flex items-center gap-3">
-              <UsersRound className="h-5 w-5 text-brand" />
-              <div>
+            <div className="flex min-w-0 items-center gap-3">
+              <UsersRound className="h-5 w-5 shrink-0 text-brand" />
+              <div className="min-w-0">
                 <p className="text-sm font-semibold uppercase tracking-[0.28em] text-brand">
                   Burnout distribution
                 </p>
@@ -174,7 +190,7 @@ export const AdminDashboardPage = () => {
             <div className="space-y-3">
               {burnoutDistributionEntries.map(([level, count]) => (
                 <div key={level}>
-                  <div className="mb-2 flex items-center justify-between text-sm">
+                  <div className="mb-2 flex items-center justify-between gap-3 text-sm">
                     <span className="capitalize text-muted">{level}</span>
                     <span className="font-semibold text-text">{count}</span>
                   </div>
@@ -201,9 +217,9 @@ export const AdminDashboardPage = () => {
           </Card>
 
           <Card className="space-y-4">
-            <div className="flex items-center gap-3">
-              <Building2 className="h-5 w-5 text-brand" />
-              <div>
+            <div className="flex min-w-0 items-center gap-3">
+              <Building2 className="h-5 w-5 shrink-0 text-brand" />
+              <div className="min-w-0">
                 <p className="text-sm font-semibold uppercase tracking-[0.28em] text-brand">
                   Mood distribution
                 </p>
@@ -226,14 +242,14 @@ export const AdminDashboardPage = () => {
 
       <div className="grid gap-4 xl:grid-cols-[0.98fr,1.02fr]">
         <Card className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <div>
+          <div className="flex min-w-0 items-center justify-between gap-3">
+            <div className="min-w-0">
               <p className="text-sm font-semibold uppercase tracking-[0.28em] text-brand">
                 Employee search
               </p>
               <h2 className="mt-2 text-2xl">Find someone quickly</h2>
             </div>
-            <Search className="h-5 w-5 text-brand" />
+            <Search className="h-5 w-5 shrink-0 text-brand" />
           </div>
 
           <Input
@@ -245,16 +261,16 @@ export const AdminDashboardPage = () => {
           <div className="space-y-3">
             {searchQuery.data.employees.map((employee) => (
               <div key={employee.id} className="rounded-2xl border border-border/70 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="font-semibold">{employee.fullName}</p>
-                    <p className="text-sm text-muted">{employee.email}</p>
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="break-words font-semibold">{employee.fullName}</p>
+                    <p className="break-all text-sm text-muted">{employee.email}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge className={riskTone(employee.latestBurnoutRisk)}>
                       {employee.latestBurnoutRisk}
                     </Badge>
-                    <span className="rounded-full bg-panelAlt px-3 py-1 text-xs font-semibold text-text">
+                    <span className="rounded-full bg-panelAlt px-3 py-1 text-center text-xs font-semibold text-text">
                       {employee.department ?? "No department"}
                     </span>
                   </div>
@@ -273,9 +289,9 @@ export const AdminDashboardPage = () => {
 
         <div className="space-y-4">
           <Card className="space-y-4">
-            <div className="flex items-center gap-3">
-              <ShieldAlert className="h-5 w-5 text-warning" />
-              <div>
+            <div className="flex min-w-0 items-center gap-3">
+              <ShieldAlert className="h-5 w-5 shrink-0 text-warning" />
+              <div className="min-w-0">
                 <p className="text-sm font-semibold uppercase tracking-[0.28em] text-brand">
                   Alerts
                 </p>
@@ -294,7 +310,7 @@ export const AdminDashboardPage = () => {
                     >
                       {alert.type.replace(/_/g, " ")}
                     </span>
-                    <p className="mt-3 text-sm text-text">{alert.message}</p>
+                    <p className="mt-3 break-words text-sm text-text">{alert.message}</p>
                     <p className="mt-2 text-xs text-muted">{formatDateTime(alert.createdAt)}</p>
                   </div>
                 ))
@@ -305,9 +321,9 @@ export const AdminDashboardPage = () => {
           </Card>
 
           <Card className="space-y-4">
-            <div className="flex items-center gap-3">
-              <AlertTriangle className="h-5 w-5 text-brand" />
-              <div>
+            <div className="flex min-w-0 items-center gap-3">
+              <AlertTriangle className="h-5 w-5 shrink-0 text-brand" />
+              <div className="min-w-0">
                 <p className="text-sm font-semibold uppercase tracking-[0.28em] text-brand">
                   High-risk employees
                 </p>
@@ -322,21 +338,23 @@ export const AdminDashboardPage = () => {
                     to={`/app/admin/employees/${employee.id}`}
                     className="block rounded-2xl border border-border/70 p-4 transition hover:bg-panelAlt/70"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <p className="font-semibold">{employee.fullName}</p>
-                        <p className="text-sm text-muted">{employee.email}</p>
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="break-words font-semibold">{employee.fullName}</p>
+                        <p className="break-all text-sm text-muted">{employee.email}</p>
                       </div>
                       <Badge className={riskTone(employee.burnoutRisk)}>{employee.burnoutRisk}</Badge>
                     </div>
-                    <div className="mt-3 flex items-center justify-between text-sm text-muted">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
                       <span>{employee.department ?? "No department"}</span>
                       <span>Wellbeing {employee.wellbeingScore}</span>
                     </div>
                   </Link>
                 ))
               ) : (
-                <p className="text-sm text-muted">No employees currently meet the high-risk threshold.</p>
+                <p className="text-sm text-muted">
+                  No employees currently meet the high-risk threshold.
+                </p>
               )}
             </div>
           </Card>
@@ -345,20 +363,23 @@ export const AdminDashboardPage = () => {
 
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <p className="text-sm font-semibold uppercase tracking-[0.28em] text-brand">
               Recent check-ins
             </p>
             <h2 className="mt-2 text-2xl">Latest company activity</h2>
           </div>
-          <Link to="/app/admin/employees" className="inline-flex items-center gap-2 text-sm font-semibold text-brand">
+          <Link
+            to="/app/admin/employees"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-brand"
+          >
             Open employee management
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-sm">
+        <div className="max-w-full overflow-x-auto">
+          <table className="min-w-[42rem] w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border/70 text-muted">
                 <th className="pb-3 pr-4 font-medium">Employee</th>
@@ -371,8 +392,14 @@ export const AdminDashboardPage = () => {
             <tbody>
               {recentCheckIns.map((entry) => (
                 <tr key={entry.id} className="border-b border-border/50">
-                  <td className="py-4 pr-4 font-semibold">{entry.fullName}</td>
-                  <td className="py-4 pr-4 text-muted">{entry.department ?? "No department"}</td>
+                  <td className="py-4 pr-4">
+                    <div className="min-w-0">
+                      <p className="break-words font-semibold">{entry.fullName}</p>
+                    </div>
+                  </td>
+                  <td className="py-4 pr-4 text-muted">
+                    <span className="break-words">{entry.department ?? "No department"}</span>
+                  </td>
                   <td className="py-4 pr-4">{entry.wellbeingScore}</td>
                   <td className="py-4 pr-4">
                     <Badge className={riskTone(entry.burnoutRisk)}>{entry.burnoutRisk}</Badge>
